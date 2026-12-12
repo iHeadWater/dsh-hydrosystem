@@ -1738,13 +1738,27 @@ function publicAliasOf(value) {
     { id: 'hymod', nParams: 5, summary: 'HYMOD（5 参数），经典概念性模型，首调较慢（JIT 编译）' },
     { id: 'dhf', nParams: 18, summary: '大伙房模型（18 参数），需要额外提供 mainRiverLength 与 basinArea' },
   ];
-  var DEMO_MODELS_EXCLUDED = [
-    { id: 'semi_xaj', summary: '半分布式新安江：无参数范围表，且签名要求 attributes/topo 等 7 个位置参数' },
-    { id: 'unit_hydrograph', summary: '单位线汇流模块：输入是汇流单位线而非降水序列，签名与概念性模型不同构' },
-    { id: 'categorized_unit_hydrograph', summary: '分类单位线模块：同上，输入是单位线而不是降水' },
-    { id: 'xaj_slw', summary: '新安江 SLW 变体：输出单位是 m³/s，与按 mm/d 计算的指标口径不一致' },
-  ];
 
+/**
+ * 模型显示名：内置模型一律大写代号（GR4J / XAJ / XAJ-MZ），接入模型用文件里写的名字。
+ * Host 对内置模型回的 name 是小写 id，直接显示会出现「列表 GR4J、详情 gr4j」两处不一致。
+ */
+function modelDisplayName(item) {
+  var id = String((item && item.id) || '');
+  if (id !== '' && !(item && item.modelRef)) return id.replace(/_/g, '-').toUpperCase();
+  if (item && typeof item.name === 'string' && item.name !== '') return item.name;
+  return id === '' ? '' : id.replace(/_/g, '-').toUpperCase();
+}
+
+/**
+ * 模型标签：Host 给的 badge 是中文原文（'快速上手' / '中文流域常用'），
+ * 这里映射成文案 + 配色，列表与详情共用一份，避免两处写法不一致。
+ */
+function modelBadge(t, badge) {
+  if (badge === '快速上手') return { label: t('modelQuick'), tone: 'quick' };
+  if (badge === '中文流域常用') return { label: t('modelCjk'), tone: 'cjk' };
+  return typeof badge === 'string' && badge !== '' ? { label: badge, tone: 'plain' } : null;
+}
 
   var DEMO_PLOTS = [
     { kind: 'timeseries', basin: '01013500', when: '2 小时前' },
@@ -1971,6 +1985,12 @@ function publicAliasOf(value) {
       '.hyd-tag.ok{color:var(--hyd-ok);border-color:color-mix(in srgb,var(--hyd-ok) 40%,transparent);}' +
       '.hyd-tag.warn{color:var(--hyd-warn);border-color:color-mix(in srgb,var(--hyd-warn) 40%,transparent);}' +
       '.hyd-tag.bad{color:var(--hyd-bad);border-color:color-mix(in srgb,var(--hyd-bad) 40%,transparent);}' +
+      '.hyd-tag.flag{border:0;border-radius:5px;padding:2px 8px;font-size:10.5px;font-weight:600;letter-spacing:.02em;' +
+      'display:inline-flex;align-items:center;gap:5px;}' +
+      '.hyd-tag.flag::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.9;}' +
+      '.hyd-tag.flag.quick{background:color-mix(in srgb,var(--hyd-water) 16%,transparent);color:var(--hyd-water);}' +
+      '.hyd-tag.flag.cjk{background:color-mix(in srgb,var(--hyd-ok) 15%,transparent);color:var(--hyd-ok);}' +
+      '.hyd-tag.flag.plain{background:var(--hyd-sunken);color:var(--hyd-mut);}' +
       '.hyd-check{margin:2px 0 4px;}' +
       '.hyd-check-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;}' +
       '.hyd-check-meta{font-size:11.5px;color:var(--hyd-mut);}' +
@@ -1983,7 +2003,8 @@ function publicAliasOf(value) {
       'transition:border-color .12s ease;}' +
       '.hyd-card:hover{border-color:var(--hyd-line2);}' +
       '.hyd-card .main{flex:1;min-width:0;}' +
-      '.hyd-card .line1{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--hyd-fg);}' +
+      '.hyd-card .line1{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--hyd-fg);}' +
+      '.hyd-card .line1 b{font-size:13.5px;font-weight:650;letter-spacing:.01em;}' +
       '.hyd-card .line2{font-size:11.5px;color:var(--hyd-mut);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
       '.hyd-nse{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;min-width:64px;text-align:right;}' +
       '.hyd-nse.s1{color:var(--hyd-ok);}.hyd-nse.s2{color:var(--hyd-fg);}.hyd-nse.s3{color:var(--hyd-bad);}' +
@@ -2003,6 +2024,10 @@ function publicAliasOf(value) {
       '.hyd-btn:hover{border-color:var(--hyd-mut);}' +
       '.hyd-btn.primary{background:var(--hyd-water);border-color:var(--hyd-water);color:#fff;font-weight:500;}' +
       '.hyd-btn.primary:hover{filter:brightness(1.06);}' +
+      '.hyd-btn.accent{background:var(--hyd-water);border-color:var(--hyd-water);color:#fff;font-weight:600;' +
+      'box-shadow:0 1px 3px rgba(16,32,48,.14);}' +
+      '.hyd-btn.accent:hover{filter:brightness(1.07);border-color:var(--hyd-water);}' +
+      '.hyd-btn.accent:disabled{opacity:.6;filter:none;box-shadow:none;cursor:default;}' +
       '.hyd-btn.ghost{background:transparent;}' +
       '.hyd-modal{position:absolute;inset:0;background:rgba(16,18,24,.32);display:flex;align-items:flex-start;' +
       'justify-content:center;padding:70px 20px 20px;z-index:20;}' +
@@ -2180,7 +2205,10 @@ function publicAliasOf(value) {
       '.hyd-rate-options .hyd-rate-fields{margin-top:12px;}' +
       '.hyd-rate-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:10px;row-gap:7px;font-size:12px;margin:0;}' +
       '.hyd-rate-facts dt{color:var(--hyd-mut);}.hyd-rate-facts dd{margin:0;color:var(--hyd-fg);overflow-wrap:anywhere;}' +
-      '.hyd-rate-submit.hyd-btn{background:var(--hyd-fg);border-color:var(--hyd-fg);color:var(--hyd-panel);min-height:36px;}' +
+      '.hyd-rate-submit.hyd-btn{background:var(--hyd-water);border-color:var(--hyd-water);color:#fff;font-weight:600;' +
+      'min-height:36px;box-shadow:0 1px 3px rgba(16,32,48,.14);align-self:flex-end;margin-left:auto;}' +
+      '.hyd-rate-submit.hyd-btn:hover{filter:brightness(1.07);}' +
+      '.hyd-rate-submit.hyd-btn:disabled{opacity:.6;filter:none;box-shadow:none;cursor:default;}' +
       '.hyd-rate-budget{padding-top:10px;border-top:1px solid var(--hyd-line);font-size:12px;color:var(--hyd-fg2);}' +
       '.hyd-rate-params{max-height:240px;overflow:auto;}.hyd-rate-params .hyd-input{width:100%;box-sizing:border-box;min-width:0;}' +
       '.hyd-rate-params th,.hyd-rate-params td{white-space:normal;overflow-wrap:anywhere;}' +
@@ -2273,6 +2301,9 @@ function publicAliasOf(value) {
       'background:var(--hyd-panel);position:sticky;top:0;}' +
       '.hyd-detail-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
       '.hyd-detail-h b{font-size:13.5px;}' +
+      '.hyd-model-detail-h b{font-size:15px;font-weight:650;letter-spacing:.01em;}' +
+      '.hyd-spacer{flex:1 1 auto;min-width:8px;}' +
+      '.hyd-detail-h .hyd-cta{margin-left:auto;}' +
       '.hyd-fields{display:flex;flex-direction:column;gap:7px;}' +
       '.hyd-field{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;font-size:12px;align-items:baseline;}' +
       '.hyd-field>span{color:var(--hyd-cap);}' +
@@ -6785,11 +6816,6 @@ function publicAliasOf(value) {
           : hasFetch()
             ? []
             : DEMO_MODELS;
-        var excluded = catalog && Array.isArray(catalog.excluded)
-          ? catalog.excluded
-          : hasFetch()
-            ? []
-            : DEMO_MODELS_EXCLUDED;
         var external = catalog && Array.isArray(catalog.externalModels) ? catalog.externalModels : [];
         var [scope, setScope] = React.useState('calibratable');
         var [picked, setPicked] = React.useState(null);
@@ -6799,7 +6825,7 @@ function publicAliasOf(value) {
         var [paramsOpen, setParamsOpen] = React.useState(false);
         var [shapeOpen, setShapeOpen] = React.useState(false);
         var params = props.modelParams || { state: {}, ensure: function () {} };
-        var rows = scope === 'external' ? external : scope === 'excluded' ? excluded : models;
+        var rows = scope === 'external' ? external : models;
         function modelKey(item) { return item.modelRef || item.id; }
         var current = null;
         if (picked !== null) {
@@ -6814,7 +6840,6 @@ function publicAliasOf(value) {
         var chips = [
           { id: 'calibratable', label: t('modelsTitle') + '（' + String(models.length) + '）' },
           { id: 'external', label: t('modelImported') + '（' + String(external.length) + '）' },
-          { id: 'excluded', label: t('modelExcludedTitle') + '（' + String(excluded.length) + '）' },
         ];
 
         if (wizard && current && !isExcludedModel(scope, current)) {
@@ -6830,14 +6855,14 @@ function publicAliasOf(value) {
           var excludedHere = isExcludedModel(scope, current);
           var reasonText = excludedReasonText(t, current.reason, current.summary);
           var paramsCount = info && Array.isArray(info.parameters) ? info.parameters.length : Number(current.nParams || 0);
-          var cta = excludedHere
+          var ctaBody = excludedHere
             ? h('div', { className: 'hyd-note' }, reasonText)
             : !envReady
               ? h(
                   Frag,
                   null,
                   h('span', { className: 'hyd-tag warn' }, t('envNotReady')),
-                  h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: true }, t('btnCalibrate')),
+                  h('button', { type: 'button', className: 'hyd-btn hyd-mini accent', disabled: true }, t('btnCalibrate')),
                 )
               : !calibReady
                 ? h(
@@ -6852,21 +6877,23 @@ function publicAliasOf(value) {
                             if (typeof props.onPrepare === 'function') props.onPrepare();
                           },
                         }, t('calibPrepare')),
-                    h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: true }, t('btnCalibrate'))
+                    h('button', { type: 'button', className: 'hyd-btn hyd-mini accent', disabled: true }, t('btnCalibrate'))
                   )
                 : h('button', {
                     type: 'button',
-                    className: 'hyd-btn hyd-mini',
+                    className: 'hyd-btn hyd-mini accent',
                     onClick: function () { setWizard(true); },
                   }, t('btnCalibrate'));
+          var cta = excludedHere ? ctaBody : h('span', { className: 'hyd-cta' }, ctaBody);
+          var badgeInfo = modelBadge(t, current.badge);
           detail = h(
             'div',
             { className: 'hyd-detail' },
             h(
               'div',
-              { className: 'hyd-detail-h' },
-              h('b', null, current.name || current.id),
-              current.badge ? h('span', { className: 'hyd-tag' }, t(current.badge === '快速上手' ? 'modelQuick' : 'modelCjk')) : null,
+              { className: 'hyd-detail-h hyd-model-detail-h' },
+              h('b', null, modelDisplayName(current)),
+              badgeInfo ? h('span', { className: 'hyd-tag flag ' + badgeInfo.tone }, badgeInfo.label) : null,
               h('span', { className: 'hyd-tag' }, String(current.nParams || 0) + ' ' + t('modelParamsUnit')),
               current.modelRef ? h('span', { className: 'hyd-tag', title: current.modelRef }, current.version + ' · ' + current.modelRef.slice(13, 21)) : null,
               h('span', { className: 'hyd-spacer' }),
@@ -6943,7 +6970,7 @@ function publicAliasOf(value) {
               h('div', { className: 'hyd-model-list' },
                 h('div', { className: 'hyd-model-list-head' },
                   h('h2', null, t('modelListTitle')),
-                  h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: onboarding,
+                  h('button', { type: 'button', className: 'hyd-btn hyd-mini accent', disabled: onboarding,
                     'aria-expanded': onboarding, 'aria-controls': 'hyd-model-onboarding',
                     onClick: function () { setOnboarding(true); } }, '＋ ' + t('modelImport')),
                 ),
@@ -6968,8 +6995,10 @@ function publicAliasOf(value) {
                         },
                         h('div', { className: 'main' },
                           h('div', { className: 'line1' },
-                            h('b', null, item.name || String(item.id).toUpperCase()),
-                            item.badge ? h('span', { className: 'hyd-tag' }, String(item.badge)) : null,
+                            h('b', null, modelDisplayName(item)),
+                            modelBadge(t, item.badge)
+                              ? h('span', { className: 'hyd-tag flag ' + modelBadge(t, item.badge).tone }, modelBadge(t, item.badge).label)
+                              : null,
                           ),
                           h('div', { className: 'line2' }, (item.modelRef ? item.version + ' · ' + item.modelRef.slice(13, 21) + ' · ' : '') + String(item.summary || '')),
                         ),
@@ -8534,6 +8563,8 @@ function classLabel(t, value) {
         artifactFileUrl: artifactFileUrl,
         excludedReasonText: excludedReasonText,
         isExcludedModel: isExcludedModel,
+        modelDisplayName: modelDisplayName,
+        modelBadge: modelBadge,
         apiBase: API_BASE,
         startAgentPrompt: startAgentPrompt,
         setSessionStarter: setSessionStarter,

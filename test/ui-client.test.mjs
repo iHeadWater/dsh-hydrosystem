@@ -1074,9 +1074,22 @@ test('TC-17-25 环境没就绪时，模型页明确说原因并禁用「开始�
   assert.ok(zh.envNotReady.includes('不能率定'), '要先说清为什么不能点');
   assert.ok(zh.envNotReadyHint.length > 0, '还要说怎么才能点上');
   assert.match(SOURCE, /var envReady = env === null \? true : env\.ready === true;/);
-  assert.match(SOURCE, /className: 'hyd-btn hyd-mini', disabled: true \}, t\('btnCalibrate'\)/);
+  assert.match(SOURCE, /className: 'hyd-btn hyd-mini accent', disabled: true \}, t\('btnCalibrate'\)/);
   // 不可率定的模型只给一句人话原因，不给按钮（靠 scope 判定，不依赖模型对象上有没有 calibratable 字段）。
   assert.match(SOURCE, /var excludedHere = isExcludedModel\(scope, current\);/);
+  // 内置列表不再展示「暂不支持率定」分组：不能率定的模型不对外露面（m22201）。
+  assert.ok(!SOURCE.includes("id: 'excluded'"), '不该再有 excluded 分组');
+  assert.ok(!SOURCE.includes('DEMO_MODELS_EXCLUDED'), '演示常量也要清掉');
+  // 主操作按钮用强调色：接入模型 + 开始率定。
+  assert.match(SOURCE, /className: 'hyd-btn hyd-mini accent', disabled: onboarding/);
+  // 模型名统一大写代号（显示名走一个函数，列表与详情共用）。
+  assert.equal(module.__test.modelDisplayName({ id: 'gr4j', name: 'gr4j' }), 'GR4J');
+  assert.equal(module.__test.modelDisplayName({ id: 'xaj_mz' }), 'XAJ-MZ');
+  assert.equal(module.__test.modelDisplayName({ name: 'GR4J', modelRef: 'external:x:1' }), 'GR4J');
+  // 模型标签换成实体感标签（色块 + 圆点），列表与详情都走 modelBadge。
+  assert.match(SOURCE, /hyd-tag flag /);
+  assert.equal(module.__test.modelBadge(module.__test.t, '快速上手').tone, 'quick');
+  assert.equal(module.__test.modelBadge(module.__test.t, '中文流域常用').tone, 'cjk');
 });
 
 test('TC-17-26 产物列表按宿主真实字段适配：artifactId / basins[]（不是 id / basin）', () => {
