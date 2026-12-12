@@ -197,6 +197,7 @@ export function modelCatalog() {
     models: sorted.map((m) => ({
       id: m.id,
       nParams: m.nParams,
+      timeUnits: Array.isArray(m.timeUnits) ? [...m.timeUnits] : [],
       summary: m.summary,
       badge: m.id === 'gr4j' ? '快速上手' : m.id === 'xaj' ? '中文流域常用' : null,
     })),

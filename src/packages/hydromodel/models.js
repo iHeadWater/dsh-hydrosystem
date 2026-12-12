@@ -20,6 +20,7 @@
  * @typedef {{
  *   id: string,
  *   nParams: number|null,
+ *   timeUnits: readonly string[],
  *   calibratable: boolean,
  *   excludedReason: ExcludedReason|null,
  *   summary: string
@@ -33,6 +34,7 @@ export const MODELS = Object.freeze([
   {
     id: 'xaj',
     nParams: 15,
+    timeUnits: ['1D', '1H'],
     calibratable: true,
     excludedReason: null,
     summary: '新安江模型（15 参数），上游主力模型，日/小时步长都能跑',
@@ -40,20 +42,22 @@ export const MODELS = Object.freeze([
   {
     id: 'xaj_mz',
     nParams: 15,
+    timeUnits: ['1D', '1H'],
     calibratable: true,
     excludedReason: null,
     summary: '新安江的 mizuRoute 变体（15 参数，CSL 换成 A/THETA），与 xaj 同一实现',
   },
-  { id: 'gr1a', nParams: 1, calibratable: true, excludedReason: null, summary: 'GR1A（1 参数），最简 GR 模型' },
-  { id: 'gr2m', nParams: 2, calibratable: true, excludedReason: null, summary: 'GR2M（2 参数），月模型常用，日步长可跑' },
-  { id: 'gr3j', nParams: 3, calibratable: true, excludedReason: null, summary: 'GR3J（3 参数）' },
-  { id: 'gr4j', nParams: 4, calibratable: true, excludedReason: null, summary: 'GR4J（4 参数），国际上最常用的日模型之一，单次模拟最快' },
-  { id: 'gr5j', nParams: 5, calibratable: true, excludedReason: null, summary: 'GR5J（5 参数）' },
-  { id: 'gr6j', nParams: 6, calibratable: true, excludedReason: null, summary: 'GR6J（6 参数），GR 系列最完整版本' },
-  { id: 'hymod', nParams: 5, calibratable: true, excludedReason: null, summary: 'HYMOD（5 参数），经典概念性模型，首调较慢（JIT 编译）' },
+  { id: 'gr1a', nParams: 1, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR1A（1 参数），最简 GR 模型' },
+  { id: 'gr2m', nParams: 2, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR2M（2 参数），月模型常用，日步长可跑' },
+  { id: 'gr3j', nParams: 3, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR3J（3 参数）' },
+  { id: 'gr4j', nParams: 4, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR4J（4 参数），国际上最常用的日模型之一，单次模拟最快' },
+  { id: 'gr5j', nParams: 5, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR5J（5 参数）' },
+  { id: 'gr6j', nParams: 6, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR6J（6 参数），GR 系列最完整版本' },
+  { id: 'hymod', nParams: 5, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'HYMOD（5 参数），经典概念性模型，首调较慢（JIT 编译）' },
   {
     id: 'dhf',
     nParams: 18,
+    timeUnits: ['1D'],
     calibratable: true,
     excludedReason: null,
     summary: '大伙房模型（18 参数），需要额外提供 mainRiverLength 与 basinArea',
@@ -61,6 +65,7 @@ export const MODELS = Object.freeze([
   {
     id: 'semi_xaj',
     nParams: null,
+    timeUnits: [],
     calibratable: false,
     excludedReason: 'no-param-range',
     summary: '半分布式新安江：无参数范围表，且签名要求 attributes/topo 等 7 个位置参数',
@@ -68,6 +73,7 @@ export const MODELS = Object.freeze([
   {
     id: 'unit_hydrograph',
     nParams: null,
+    timeUnits: [],
     calibratable: false,
     excludedReason: 'incompatible-signature',
     summary: '单位线汇流模块：输入是汇流单位线而非降水序列，签名与概念性模型不同构',
@@ -75,6 +81,7 @@ export const MODELS = Object.freeze([
   {
     id: 'categorized_unit_hydrograph',
     nParams: null,
+    timeUnits: [],
     calibratable: false,
     excludedReason: 'incompatible-signature',
     summary: '分类单位线汇流模块：同上，且 params 是分类型 dict',
@@ -82,6 +89,7 @@ export const MODELS = Object.freeze([
   {
     id: 'xaj_slw',
     nParams: 26,
+    timeUnits: ['3H'],
     calibratable: false,
     excludedReason: 'output-unit-m3s',
     summary: '新安江+汇流（26 参数）：唯一直接输出 m³/s 的模型，需专门逆换算，v1 不暴露',

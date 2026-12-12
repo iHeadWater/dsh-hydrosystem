@@ -1090,6 +1090,16 @@ test('TC-17-25 环境没就绪时，模型页明确说原因并禁用「开始�
   assert.match(SOURCE, /hyd-tag flag /);
   assert.equal(module.__test.modelBadge(module.__test.t, '快速上手').tone, 'quick');
   assert.equal(module.__test.modelBadge(module.__test.t, '中文流域常用').tone, 'cjk');
+  // 参数数量写成「15 参数」并做成标签（原来是一句「15 个参数」的灰字）。
+  assert.equal(module.__test.strings.zh.modelParamsUnit, '参数');
+  assert.match(SOURCE, /className: 'hyd-tag flag plain' \}, String\(current\.nParams \|\| 0\) \+ ' ' \+ t\('modelParamsUnit'\)\)/);
+  // 时间尺度标签：1D / 1H，接入模型缺省 1D。
+  assert.equal(module.__test.modelTimeLabel({ id: 'gr4j', timeUnits: ['1D'] }), '1D');
+  assert.equal(module.__test.modelTimeLabel({ id: 'xaj', timeUnits: ['1D', '1H'] }), '1D / 1H');
+  assert.equal(module.__test.modelTimeLabel({ modelRef: 'external:x:1' }), '1D');
+  assert.equal(module.__test.modelTimeLabel({ id: 'gr4j' }), '');
+  // 左列表与右侧卡片按黄金分割排布（左窄右宽），不是 1fr 1fr。
+  assert.match(SOURCE, /grid-template-columns:minmax\(0,1fr\) minmax\(0,1\.618fr\)/);
 });
 
 test('TC-17-26 产物列表按宿主真实字段适配：artifactId / basins[]（不是 id / basin）', () => {

@@ -192,14 +192,13 @@ const PREVIEW_SNAPSHOT = {
 };
 // 预览用的模型清单（与 Host modelCatalog 同形；面板连上宿主后这几条会被真实数据替换）。
 const PREVIEW_MODELS = [
-  { id: 'gr4j', nParams: 4, summary: 'GR4J（4 参数），国际上最常用的日模型之一，单次模拟最快', badge: '快速上手' },
-  { id: 'xaj', nParams: 15, summary: '新安江模型，湿润与半湿润地区常用，15 个参数', badge: '中文流域常用' },
-  { id: 'gr5j', nParams: 5, summary: 'GR5J（5 参数），在 GR4J 基础上增加层间交换', badge: null },
-  { id: 'hymod', nParams: 5, summary: 'HYMOD（5 参数），概念性水库串联模型', badge: null },
+  { id: 'gr4j', nParams: 4, timeUnits: ['1D'], summary: 'GR4J（4 参数），国际上最常用的日模型之一，单次模拟最快', badge: '快速上手' },
+  { id: 'xaj', nParams: 15, timeUnits: ['1D', '1H'], summary: '新安江模型，湿润与半湿润地区常用，15 个参数', badge: '中文流域常用' },
+  { id: 'gr5j', nParams: 5, timeUnits: ['1D'], summary: 'GR5J（5 参数），在 GR4J 基础上增加层间交换', badge: null },
+  { id: 'hymod', nParams: 5, timeUnits: ['1D'], summary: 'HYMOD（5 参数），概念性水库串联模型', badge: null },
 ];
-const PREVIEW_EXCLUDED = [
-  { id: 'semi_xaj', nParams: 0, summary: '半分布式新安江，需要额外空间数据', badge: null, reason: 'no_params' },
-];
+// 预览不再展示不可率定的模型（面板里那一段已经删掉），留空数组保持 catalog 同形。
+const PREVIEW_EXCLUDED = [];
 
 const tabNode = TAB === 'models' || TAB === 'formula' || TAB === 'flow'
   ? module.__test.CalibrationTab({

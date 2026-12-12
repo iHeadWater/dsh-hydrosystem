@@ -1085,7 +1085,7 @@
     whyOutputUnit: '它直接输出 m³/s，还没接上单位换算。',
     whyExcluded: '这一版先不开放率定。',
     reuseExisting: '已有相同结果就复用（默认）',
-    modelParamsUnit: '个参数',
+    modelParamsUnit: '参数',
     shapeExpand: '展开结构示意',
     shapeCollapse: '收起结构示意',
     diagramHint: '点任意模块看它在算什么。',
@@ -1727,16 +1727,16 @@ function publicAliasOf(value) {
   ];
 
   var DEMO_MODELS = [
-    { id: 'gr4j', nParams: 4, summary: 'GR4J（4 参数），国际上最常用的日模型之一，单次模拟最快', badge: '快速上手' },
-    { id: 'xaj', nParams: 15, summary: '新安江模型（15 参数），上游主力模型，日/小时步长都能跑', badge: '中文流域常用' },
-    { id: 'xaj_mz', nParams: 15, summary: '新安江的 mizuRoute 变体（15 参数，CSL 换成 A/THETA），与 xaj 同一实现' },
-    { id: 'gr1a', nParams: 1, summary: 'GR1A（1 参数），最简 GR 模型' },
-    { id: 'gr2m', nParams: 2, summary: 'GR2M（2 参数），月模型常用，日步长可跑' },
-    { id: 'gr3j', nParams: 3, summary: 'GR3J（3 参数）' },
-    { id: 'gr5j', nParams: 5, summary: 'GR5J（5 参数）' },
-    { id: 'gr6j', nParams: 6, summary: 'GR6J（6 参数），GR 系列最完整版本' },
-    { id: 'hymod', nParams: 5, summary: 'HYMOD（5 参数），经典概念性模型，首调较慢（JIT 编译）' },
-    { id: 'dhf', nParams: 18, summary: '大伙房模型（18 参数），需要额外提供 mainRiverLength 与 basinArea' },
+    { id: 'gr4j', nParams: 4, timeUnits: ['1D'], summary: 'GR4J（4 参数），国际上最常用的日模型之一，单次模拟最快', badge: '快速上手' },
+    { id: 'xaj', nParams: 15, timeUnits: ['1D', '1H'], summary: '新安江模型（15 参数），上游主力模型，日/小时步长都能跑', badge: '中文流域常用' },
+    { id: 'xaj_mz', nParams: 15, timeUnits: ['1D', '1H'], summary: '新安江的 mizuRoute 变体（15 参数，CSL 换成 A/THETA），与 xaj 同一实现' },
+    { id: 'gr1a', nParams: 1, timeUnits: ['1D'], summary: 'GR1A（1 参数），最简 GR 模型' },
+    { id: 'gr2m', nParams: 2, timeUnits: ['1D'], summary: 'GR2M（2 参数），月模型常用，日步长可跑' },
+    { id: 'gr3j', nParams: 3, timeUnits: ['1D'], summary: 'GR3J（3 参数）' },
+    { id: 'gr5j', nParams: 5, timeUnits: ['1D'], summary: 'GR5J（5 参数）' },
+    { id: 'gr6j', nParams: 6, timeUnits: ['1D'], summary: 'GR6J（6 参数），GR 系列最完整版本' },
+    { id: 'hymod', nParams: 5, timeUnits: ['1D'], summary: 'HYMOD（5 参数），经典概念性模型，首调较慢（JIT 编译）' },
+    { id: 'dhf', nParams: 18, timeUnits: ['1D'], summary: '大伙房模型（18 参数），需要额外提供 mainRiverLength 与 basinArea' },
   ];
 
 /**
@@ -1758,6 +1758,16 @@ function modelBadge(t, badge) {
   if (badge === '快速上手') return { label: t('modelQuick'), tone: 'quick' };
   if (badge === '中文流域常用') return { label: t('modelCjk'), tone: 'cjk' };
   return typeof badge === 'string' && badge !== '' ? { label: badge, tone: 'plain' } : null;
+}
+
+/**
+ * 时间尺度标签：模型能吃的时间步长（1D / 1H）。内置模型由 models.js 声明，
+ * 接入模型一律日步长（上游 external_model 只放行 frequency === '1D'）。
+ */
+function modelTimeLabel(item) {
+  var units = item && Array.isArray(item.timeUnits) ? item.timeUnits.filter(Boolean).map(String) : [];
+  if (units.length > 0) return units.join(' / ');
+  return item && item.modelRef ? '1D' : '';
 }
 
   var DEMO_PLOTS = [
@@ -2008,7 +2018,7 @@ function modelBadge(t, badge) {
       '.hyd-card .line2{font-size:11.5px;color:var(--hyd-mut);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
       '.hyd-nse{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;min-width:64px;text-align:right;}' +
       '.hyd-nse.s1{color:var(--hyd-ok);}.hyd-nse.s2{color:var(--hyd-fg);}.hyd-nse.s3{color:var(--hyd-bad);}' +
-      '.hyd-when{font-size:11px;color:var(--hyd-cap);min-width:58px;text-align:right;}' +
+      '.hyd-when{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11px;color:var(--hyd-cap);}' +
       '.hyd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(156px,1fr));gap:10px;}' +
       '.hyd-thumb{border:1px solid var(--hyd-line);border-radius:10px;overflow:hidden;background:var(--hyd-sunken);cursor:pointer;}' +
       '.hyd-thumb:hover{border-color:var(--hyd-line2);}' +
@@ -2163,7 +2173,7 @@ function modelBadge(t, badge) {
       '.hyd-data-discovery li+li{border-top:1px solid var(--hyd-line);}' +
       // 左右两栏按黄金分割 1.618 : 1 —— 列表这一侧是「长」的一段，详情是「短」的一段。
       // 1.618 : 1 —— 两列都允许收缩（minmax(0,…)），否则窄侧会被最小宽度顶住、比例走样。
-      '.hyd-pane{display:grid;grid-template-columns:minmax(0,1.618fr) minmax(260px,1fr);gap:16px;align-items:start;}' +
+      '.hyd-pane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.618fr);gap:16px;align-items:start;}' +
       '.hyd-model-list-head,.hyd-model-import-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}' +
       '.hyd-model-list-head{margin:0 0 9px;}' +
       '.hyd-model-list button.hyd-card{width:100%;text-align:left;font:inherit;color:inherit;}' +
@@ -6894,7 +6904,10 @@ function modelBadge(t, badge) {
               { className: 'hyd-detail-h hyd-model-detail-h' },
               h('b', null, modelDisplayName(current)),
               badgeInfo ? h('span', { className: 'hyd-tag flag ' + badgeInfo.tone }, badgeInfo.label) : null,
-              h('span', { className: 'hyd-tag' }, String(current.nParams || 0) + ' ' + t('modelParamsUnit')),
+              h('span', { className: 'hyd-tag flag plain' }, String(current.nParams || 0) + ' ' + t('modelParamsUnit')),
+              modelTimeLabel(current)
+                ? h('span', { className: 'hyd-tag flag plain' }, modelTimeLabel(current))
+                : null,
               current.modelRef ? h('span', { className: 'hyd-tag', title: current.modelRef }, current.version + ' · ' + current.modelRef.slice(13, 21)) : null,
               h('span', { className: 'hyd-spacer' }),
               cta,
@@ -7002,7 +7015,10 @@ function modelBadge(t, badge) {
                           ),
                           h('div', { className: 'line2' }, (item.modelRef ? item.version + ' · ' + item.modelRef.slice(13, 21) + ' · ' : '') + String(item.summary || '')),
                         ),
-                        h('div', { className: 'hyd-when' }, String(Number(item.nParams || 0)) + ' ' + t('modelParamsUnit')),
+                        h('div', { className: 'hyd-when' },
+                          h('span', { className: 'hyd-tag flag plain' }, String(Number(item.nParams || 0)) + ' ' + t('modelParamsUnit')),
+                          modelTimeLabel(item) ? h('span', { className: 'hyd-tag flag plain' }, modelTimeLabel(item)) : null,
+                        ),
                       );
                     }),
                   ),
@@ -8565,6 +8581,7 @@ function classLabel(t, value) {
         isExcludedModel: isExcludedModel,
         modelDisplayName: modelDisplayName,
         modelBadge: modelBadge,
+        modelTimeLabel: modelTimeLabel,
         apiBase: API_BASE,
         startAgentPrompt: startAgentPrompt,
         setSessionStarter: setSessionStarter,
