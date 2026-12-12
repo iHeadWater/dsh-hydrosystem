@@ -36,7 +36,7 @@ import {
   kindForReader,
 } from '../../../data/readers.js'
 import { probeDatasetRoot } from '../../../data/layout-probe.js'
-import { inspectCamelsCh } from '../../../data/camels-ch.js'
+import { camelsChTimeRange, inspectCamelsCh } from '../../../data/camels-ch.js'
 import { datasetTimeMetadata, suffixesFor } from '../../../data/layouts.js'
 import { lockDataset, managedDatasetSource, removeManagedDataset } from '../../../data/dataset-removal.js'
 import {
@@ -362,6 +362,20 @@ async function registerLocalAction(params, deps, downloadRoot = null) {
     })
     scannedTimeRange = time.timeRange
     timeUnits = reader === 'camels_ch' ? ['1D'] : time.timeUnits
+    if (scannedTimeRange === null && reader === 'camels_ch' && ready.camelsCh) {
+      // CAMELS-CH 没有静态时间表：抽样读几个流域的观测 CSV 取交集（specs/12 §2.4）。
+      const span = await camelsChTimeRange(deps.io, ready.camelsCh.base, ready.camelsCh.ids)
+      if (span) {
+        scannedTimeRange = span.timeRange
+        if (span.uniform !== true) {
+          hints.push(
+            `不同流域的起止日期不一致：抽样 ${span.sampled} 个流域取交集 ${span.timeRange[0]}~${span.timeRange[1]}。`,
+          )
+        }
+      } else {
+        hints.push('没能读到 CAMELS-CH 的观测 CSV，数据集时间覆盖未知（读取时请显式给 timeRange）。')
+      }
+    }
   }
   if (ready.ready === true && publicAlias !== true) {
     const attributes = join(path, 'attributes', 'attributes.csv')
@@ -570,7 +584,7 @@ async function checkReadiness(io, { path, reader, publicAlias, timeUnits }) {
         hints.push('CAMELS-CH 还缺解压后的属性文件或观测时序。请继续下载，或登记包含完整 CAMELS_CH 发布目录的位置。')
       }
       return { ready: release.requiredMissing.length === 0, missing: release.requiredMissing, hints,
-        basinCount: release.integrity.present }
+        basinCount: release.integrity.present, camelsCh: { base: release.base, ids: release.ids } }
     }
     const entries = await readDirectoryEntries(io, path)
     if (!entries?.some((name) => !name.startsWith('.') && !/^_download$|\.(zip|tar|gz|tgz|bz2|tmp|part)$/i.test(name))) {
@@ -1079,6 +1093,25 @@ async function statusAction(params, deps) {
   let timeRange = publicAlias ? time.timeRange : null
   /** @type {Record<string, string>|null} */
   let variables = null
+
+  // 老登记（或下载流程没扫到）的 CAMELS-CH 可能没有时间范围：这里补扫一次并写回登记表，
+  // 否则面板只能显示「未知」，率定向导也拿不到默认时间窗。
+  if (timeRange === null && reader === 'camels_ch' && readiness.camelsCh) {
+    const span = await camelsChTimeRange(deps.io, readiness.camelsCh.base, readiness.camelsCh.ids)
+    if (span) {
+      timeRange = span.timeRange
+      try {
+        await writeDatasetRecord(deps.io, deps.config.registryDir, {
+          ...record,
+          timeRange,
+          timeUnits: Array.isArray(record.timeUnits) && record.timeUnits.length ? record.timeUnits : ['1D'],
+        })
+        hints.push(`登记表里原本没有时间范围，已补扫为 ${timeRange[0]}~${timeRange[1]}（抽样 ${span.sampled} 个流域取交集）。`)
+      } catch (error) {
+        hints.push(`补扫到时间范围 ${timeRange[0]}~${timeRange[1]}，但写回登记表失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+  }
 
   if (readiness.ready === true && publicAlias !== true) {
     const attributes = join(path, 'attributes', 'attributes.csv')

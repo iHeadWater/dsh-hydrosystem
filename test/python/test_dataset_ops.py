@@ -992,6 +992,20 @@ class NoSurpriseDownloadTest(unittest.TestCase):
         dataset_ops._assert_no_surprise_download('camels_us', '/tmp/whatever')
         dataset_ops._assert_no_surprise_download('selfmade', '/tmp/whatever')
 
+    def test_camels_ch_incomplete_release_is_refused_with_clear_error(self):  # TC-11-47
+        """CAMELS-CH 缺文件时要报 INVALID_INPUT，不是 NameError。
+
+        真机事故（2026-12-12）：这段守卫里用了 ``Path`` 但模块只在一个不相关的函数里
+        局部 import 过它，于是任何 camels_ch 读序列都变成 INTERNAL
+        「NameError: name 'Path' is not defined」。测试现在盯住这个导入。
+        """
+        root = tempfile.mkdtemp(prefix='camels-ch-empty-')
+        self.addCleanup(shutil.rmtree, root, True)
+        with self.assertRaises(dataset_ops.HydroError) as caught:
+            dataset_ops._assert_no_surprise_download('camels_ch', root)
+        self.assertEqual(caught.exception.code, 'INVALID_INPUT')
+        self.assertIn('CAMELS-CH', caught.exception.message)
+
 
 class SentinelMaskTest(unittest.TestCase):
     """缺测标记必须在读入层摘掉：CAMELS 的 -999 会先被换算成 -28.2885。"""

@@ -496,4 +496,35 @@ id 含 `-`（如 `basin-a`）时缓存文件名匹配不上，`read_ts_xrdataset
 | TC-11-41 | 枚举超时 | 登记照常成功，`basinCount:null` + hint 说明"没能在 N 秒内枚举"且"读取具体流域不受影响" |
 | TC-11-43 | attributes 列了 a/b，只有 a.csv，且无 units info | `missing` 同时含 `1D_units_info.json` 与 `1D/b.csv`（R16） |
 | TC-11-44 | 自制目录缺 units info + 缺一个 basin 的 CSV | 读取（`read_ts`）→ `INVALID_INPUT`，message 一次点名两项，hint 指向 `create_template`（R17） |
+| TC-11-45 | CAMELS-CH 发布目录齐全（331 个流域，观测 1981-01-01~2020-12-31） | `camelsChTimeRange` 抽样 7 个流域取交集 → `['1981-01-01','2020-12-31']`，`uniform:true` |
+| TC-11-46 | 老登记表 `timeRange:null`（camels_ch） | `status` 补扫并**写回**登记表，hint 说明「已补扫为 X~Y（抽样 N 个流域取交集）」 |
+| TC-11-47 | CAMELS-CH 目录缺观测文件 | 读序列前抛 `INVALID_INPUT`（不是 `NameError`），message 点名 CAMELS-CH |
 | TC-11-42 | 调用器返回信封 `{ok,data}` | `basinCount` 必须从 `data.total` 取到；真机曾因直读 `result.total` 而静默漏掉枚举结果 |
+
+### R22 CAMELS-CH 的时间覆盖靠抽样取交集，不靠静态表（2026-12-12 用户报「下载完不显示时间范围」）
+
+**现象**：CAMELS-CH 下载完、登记成功（`basinCount:331`、`layoutVerified:true`），但面板的时间范围是空的，
+率定向导也就拿不到默认时间窗。
+
+**根因**：`datasetTimeMetadata()`（`src/data/layouts.js`）只对 `camels_us` 有静态时间区间
+（`1980-01-01~2014-12-31`），其他公开别名一律 `timeRange: null`；而 CAMELS-CH 既没有静态表，
+登记时对公开别名又只读已有登记，于是永远补不上。`DataSpec` 第三形态省略 `timeRange` 时正是依赖这个字段。
+
+**裁决**：按 reader 各自的**可验证来源**补，不猜、不硬编码年份。
+
+- CAMELS-CH：`timeseries/observation_based/CAMELS_CH_obs_based_<id>.csv` 的首行与末行的 `date` 列就是该流域的覆盖段。
+  取 `min(样本数, 7)` 个等距流域，**交集**（最晚的开始、最早的结束）作为整份数据的窗口；流域间不一致时
+  `uniform:false` 并在 hint 里如实说明抽样数与交集。
+- 位置：`camelsChTimeRange()`（`src/data/camels-ch.js`）。
+- 两处落地：`register_local`（新登记就带上）、`status`（老登记缺就补扫并写回登记表）。
+- 读不到任何 CSV 时返回 `null`，hint 提示「读取时请显式给 timeRange」——**不编范围**。
+- 真机值（331 个流域全部一致）：`1981-01-01 ~ 2020-12-31`。
+
+> 顺带修掉一个同源真机缺陷：`dataset_ops._assert_no_surprise_download()` 里用了 `Path`
+> 但模块只在无关函数里局部 import，导致**任何 camels_ch 读序列都变成
+> `INTERNAL NameError: name 'Path' is not defined`**。已改为模块级 `from pathlib import Path`，
+> 并由 TC-11-47 盯住。
+
+> 仍未解决：CAMELS-CH 的 `observation_based` 观测文件**没有潜在蒸散发**（列只有降水/气温/日照/SWE/水位/流量），
+> 而上游 reader 也不接受 `potential_evapotranspiration`/`pet_sim`；因此 CAMELS-CH 目前**不能直接率定**
+> （需要先用 `simulation_based` 的 `pet_sim` 或外部 PET 产品）。是否补这条通道待定。

@@ -51,6 +51,7 @@ import glob
 import os
 import sys
 import tempfile
+from pathlib import Path
 
 ENVELOPE_SCHEMA_VERSION = 1
 
