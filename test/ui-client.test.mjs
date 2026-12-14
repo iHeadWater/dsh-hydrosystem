@@ -51,7 +51,7 @@ function loadClient(options = {}) {
   const sandbox = {
     window,
     document,
-    navigator: { language: 'zh-CN' },
+    navigator: { language: 'zh-CN', clipboard: options.clipboard },
     localStorage,
     console: { warn: (...args) => warnings.push(args.join(' ')), log() {}, error() {} },
     TextDecoder,
@@ -68,6 +68,7 @@ function loadClient(options = {}) {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useState: options.useState || ((initial) => [typeof initial === 'function' ? initial() : initial, () => {}]),
     useEffect: options.useEffect || (() => {}),
+    useRef: (current) => ({ current }),
   };
   const module = loaded.factory((name) => {
     assert.equal(name, 'react', '客户端只应 require("react")');
@@ -213,7 +214,8 @@ test('TC-17-08 数据页是「信息条 + 左表右详情」结构，页头不�
     assert.ok(css.includes(rule), `样式缺 ${rule}`);
   }
   assert.ok(SOURCE.includes("className: 'hyd-databar'"), '必须渲染数据根信息条');
-  assert.ok(SOURCE.includes("className: 'hyd-pane'"), '必须是左右两栏');
+  // 左右两栏的根类是 hyd-pane；允许带修饰类（如 hyd-data-pane / hyd-model-pane），结构不变。
+  assert.ok(/className: 'hyd-pane[ ']/.test(SOURCE), '必须是左右两栏');
   assert.ok(SOURCE.includes("className: 'hyd-detail'"), '必须有详情面板');
   assert.doesNotMatch(SOURCE, /hyd-badge|hyd-subtitle/, '页头不再有演示标签与副标题');
   const { zh } = module.__test.strings;
@@ -617,6 +619,78 @@ test('TC-17-17 真实通道：端点前缀固定，登记表一行能映射成�
   // 多步长数据集：一个目录同时有 3h 和 1D 时两个都显示。
   const multi = app.adaptDataset({ id: 'y', timeUnits: ['3h', '1D'] })
   assert.equal(multi.step, '3h / 1D')
+})
+
+test('TC-17-17b R27 数据卡：时段点号格式进指标行，路径下如实展示可读变量（缺 PET 也照实列）', () => {
+  const app = loadClient().module.__test
+  // 时段范围用点号日期（1981.10.01~2020.09.30），与「大小 / 时间步长」同行。
+  const ch = app.adaptDataset({
+    id: 'camels_ch', kind: 'public', reader: 'camels_ch', ready: true,
+    timeUnits: ['1D'], basinCount: 331, timeRange: ['1981-10-01', '2020-09-30'],
+    variables: { discharge_vol: 'm3/s', precipitation: 'mm/d', temperature_mean: 'degC' },
+  })
+  assert.equal(ch.rangeDot, '1981.10.01~2020.09.30')
+  assert.equal(ch.range, '1981-10-01 ~ 2020-09-30', '表格列仍用原格式')
+  // 变量对象 → [{name,unit,zh,en,title,titleEn}]：保留真实变量，配中英双语释义（随界面语言切换）。
+  // 客户端跑在 vm 上下文里，对象原型跨realm，用 JSON 归一后再比。
+  const plain = (x) => JSON.parse(JSON.stringify(x))
+  assert.deepEqual(plain(ch.variables), [
+    { name: 'discharge_vol', unit: 'm3/s', zh: '流量·体积', en: 'Discharge (vol.)', title: 'discharge_vol · 体积流量，单位立方米/秒 · m3/s（立方米/秒）', titleEn: 'discharge_vol · Volumetric discharge, m³/s · m3/s' },
+    { name: 'precipitation', unit: 'mm/d', zh: '降雨', en: 'Precipitation', title: 'precipitation · 降水量 · mm/d（毫米/天）', titleEn: 'precipitation · Precipitation · mm/d' },
+    { name: 'temperature_mean', unit: 'degC', zh: '平均气温', en: 'Mean temp.', title: 'temperature_mean · 日平均气温 · degC（摄氏度）', titleEn: 'temperature_mean · Daily mean temperature · degC' },
+  ])
+  assert.equal(ch.variables.some((v) => /pet|evapotranspiration/i.test(v.name)), false)
+
+  // 拿不到变量 → 空数组（界面显示「—」），不编造。
+  assert.deepEqual(plain(app.adaptDataset({ id: 'z', variables: null }).variables), [])
+  // 数组形态也兼容，同样配双语释义。
+  assert.deepEqual(plain(app.adaptVariables([{ name: 'flow', unit: 'mm/d' }, { name: 'rain' }])),
+    [
+      { name: 'flow', unit: 'mm/d', zh: '流量', en: 'Flow', title: 'flow · 河流流量 · mm/d（毫米/天）', titleEn: 'flow · River discharge · mm/d' },
+      { name: 'rain', unit: '', zh: '降雨', en: 'Rain', title: 'rain · 降水量', titleEn: 'rain · Precipitation' },
+    ])
+  // 中文释义：降雨 / 潜在蒸散发 / 蒸散发 分得清；认不出的变量原样退回英文名（不编造含义）。
+  assert.equal(app.describeVariable('precipitation', 'mm/d').zh, '降雨')
+  assert.equal(app.describeVariable('potential_evapotranspiration', 'mm/d').zh, '潜在蒸散发')
+  assert.equal(app.describeVariable('evapotranspiration', 'mm/d').zh, '蒸散发')
+  assert.equal(app.describeVariable('mystery_var', '').zh, 'mystery_var')
+  assert.equal(app.describeVariable('mystery_var', '').title, 'mystery_var')
+  // 英文释义同样齐全（界面切到 EN 时用），未知变量中英都退回英文名。
+  assert.equal(app.describeVariable('precipitation', 'mm/d').en, 'Precipitation')
+  assert.equal(app.describeVariable('potential_evapotranspiration', 'mm/d').en, 'Potential ET')
+  assert.equal(app.describeVariable('mystery_var', '').en, 'mystery_var')
+  assert.equal(app.describeVariable('mystery_var', '').titleEn, 'mystery_var')
+  // 无时段 → 点号格式也是「—」。
+  assert.equal(app.adaptDataset({ id: 'w' }).rangeDot, '—')
+
+  // 源码：指标行含 fieldRange（第 4 项），详情 meta 在路径下渲染变量行。
+  const { module } = loadClient()
+  const css = module.__test.css()
+  assert.ok(css.includes('.hyd-data-metrics{display:grid;grid-template-columns:1fr 1fr 1fr 1.8fr'), '指标行前三格等宽、日期格稍宽（方案 B，均匀平铺且日期正常字号）')
+  assert.ok(css.includes('.hyd-metric-range b{white-space:nowrap'), '时间覆盖整段日期强制不换行（不从中间断成两行）')
+  assert.ok(css.includes('display:grid;gap:3px;text-align:center;}'), '每个指标格标签相对数值水平居中（用户要求每格居中）')
+  assert.ok(SOURCE.includes("className: item[0] === t('fieldRange') ? 'hyd-metric-range'"), '时段格打上 hyd-metric-range 类')
+  assert.ok(css.includes('.hyd-varlist{') && css.includes('.hyd-vartag{'), '变量行样式齐全')
+  assert.ok(SOURCE.includes("[t('fieldRange'), current.rangeDot]"), '时段进指标行（点号格式）')
+  assert.ok(SOURCE.includes("label: t('fieldVars')"), '路径下渲染变量行')
+  // 变量标签：整条一行（中文名/英文名 + 英文名·单位），短标签可同行多个；随界面语言切换。
+  assert.ok(SOURCE.includes("var label = lang === 'en' ? (v.en || v.name) : (v.zh || v.name);"), '变量标签按当前语言选中/英文名')
+  assert.ok(SOURCE.includes("var tip = lang === 'en' ? (v.titleEn || v.name) : (v.title || v.name);"), '悬浮解释也按语言切换')
+  assert.ok(SOURCE.includes("h('b', null, label)"), '变量标签以选中的语言名为首')
+  assert.ok(css.includes('.hyd-vartag{display:inline-flex;align-items:baseline;gap:5px;white-space:nowrap'), '变量标签整条一行不换行（长名也一行，短的同行多个）')
+  assert.ok(SOURCE.includes('var lang = props.lang === \'en\' ? \'en\' : \'zh\';'), 'DataTab 接收当前语言')
+  assert.ok(SOURCE.includes('lang: lang,'), 'App 把语言传给 DataTab')
+  // 悬浮解释用 CSS 伪元素 tooltip（`data-tooltip` 属性），不走原生 title（某些宿主下原生 title 不弹）。
+  assert.ok(SOURCE.includes("'data-tooltip': tip"), '变量标签用 data-tooltip 属性而非原生 title')
+  assert.ok(css.includes('.hyd-vartag::after{content:attr(data-tooltip)'), 'CSS ::after 从 data-tooltip 取悬浮解释文字')
+  assert.ok(css.includes('.hyd-vartag:hover::after,.hyd-vartag:focus-visible::after{opacity:1'), '悬浮 0.3s 后滑出 tooltip')
+  // 路径：块级满宽 + 在「/」处软折行，长路径不缩成左边一小条。
+  assert.ok(css.includes('.hyd-field .hyd-path-value{display:block;width:100%'), '路径值块级满宽')
+  assert.ok(SOURCE.includes("value: pathNodes(current.path)"), '路径按目录边界软折行')
+  assert.ok(SOURCE.includes("valueClass: 'hyd-path-value'"), '路径值打上 hyd-path-value 类')
+  const pn = app.pathNodes('/a/b/c')
+  assert.ok(Array.isArray(pn) && pn.some((n) => n && n.type === 'wbr'), 'pathNodes 在分隔符后插入 wbr 软换行点')
+  assert.equal(app.pathNodes(''), '', '空路径原样返回')
 })
 
 test('TC-17-18 真实通道：体积格式化与工具层同口径；无 fetch 时不假装在线', () => {
@@ -1222,6 +1296,124 @@ test('TC-17-29 面板刷新时机可见：切页立刻刷、页面重新可见�
   assert.match(SOURCE, /addEventListener\('visibilitychange'/);
 })
 
+test('TC-17-30b 核查日期填了不存在的日子：在「调整核查日期」旁给红色临时提示，下次点击即清', () => {
+  const { module } = loadClient()
+  const app = module.__test
+  // 纯判定：不存在的日子（9 月 31 日）必须判 invalid，而不是静默放行让按钮「没反应」。
+  assert.equal(app.auditDateProblem(['1980-10-01', '2014-09-31']), 'invalid')
+  assert.equal(app.auditDateProblem(['2014-02-30', '2014-12-31']), 'invalid')
+  assert.equal(app.auditDateProblem(['1980-10-01', '2014-09-30']), null)
+  // 闰年 2 月 29 日是真的存在，不能误判。
+  assert.equal(app.auditDateProblem(['2000-02-29', '2000-12-31']), null)
+  assert.equal(app.auditDateProblem(['1900-02-29', '1900-12-31']), 'invalid')
+  // 漏填一端 → incomplete；没自定义（走默认覆盖）→ 不报错。
+  assert.equal(app.auditDateProblem(['1980-10-01', '']), 'incomplete')
+  assert.equal(app.auditDateProblem(['', '2014-09-30']), 'incomplete')
+  assert.equal(app.auditDateProblem(null), null)
+  // 起止写反由 run() 自动交换，不在这里拦。
+  assert.equal(app.auditDateProblem(['2014-09-30', '1980-10-01']), null)
+
+  // 提示贴在 summary（「调整核查日期」那一行）里，折叠状态也看得见。
+  assert.ok(SOURCE.includes("dateError ? h('span', { className: 'hyd-audit-date-error', role: 'alert' }, dateError) : null"),
+    '红色提示渲染在调整核查日期旁边')
+  assert.ok(SOURCE.includes('var problem = auditDateProblem(range);'), '点击核查时校验日期')
+  assert.ok(SOURCE.includes('// 上一次点击留下的日期提示：这次点击先清掉（改好了就自然消失）。\n          setDateError(null);'),
+    '下一次点击先清掉上次的提示')
+  const css = app.css()
+  assert.ok(css.includes('.hyd-audit-date-error{margin-left:8px;color:var(--hyd-bad'), '提示是红色小字')
+  // 中英文案都要有，且键集合一致。
+  const zh = app.strings.zh
+  const en = app.strings.en
+  for (const key of ['dataAuditDateIncomplete', 'dataAuditDateInvalid']) {
+    assert.ok(zh[key] && zh[key].length > 0, `中文文案 ${key}`)
+    assert.ok(Object.prototype.hasOwnProperty.call(en, key), `英文文案 ${key}`)
+  }
+  assert.match(zh.dataAuditDateInvalid, /9 月没有 31 日/, '要说清哪种日子不存在')
+})
+
+test('TC-17-30c 流域地图缓存：关掉再打开不再请求，数据变了才重取，失败不缓存', async () => {
+  const reply = {
+    ok: true,
+    map: {
+      sources: ['camels_name.txt', 'HCDN_nhru_final_671.shp'],
+      features: [{ id: '01013500', name: 'Fish River', area_km2: 2252.7,
+        polygons: [[[[-69, 47], [-68, 47], [-68, 48], [-69, 47]]]] }],
+    },
+  }
+  let calls = 0
+  const { module } = loadClient({
+    fetch: async (url) => {
+      calls += 1
+      assert.match(String(url), /\/dataset-map\?dataset=camels_us/, '按数据集取边界')
+      return { ok: true, status: 200, json: async () => reply }
+    },
+  })
+  const app = module.__test
+  app.clearMapCache()
+  const dataset = { id: 'camels_us', path: '/data', updatedAt: '2026-12-01T00:00:00Z', basinCount: 671 }
+
+  const first = await app.loadDatasetMap(dataset)
+  assert.equal(calls, 1)
+  assert.equal(first.features[0].rings.length, 1, '多边形已摊平成环，直接可画')
+  assert.deepEqual(first.sources, reply.map.sources)
+
+  // 关掉再打开：不再发请求，且拿到的是同一个对象（图层缓存也能跟着复用）。
+  const second = await app.loadDatasetMap(dataset)
+  assert.equal(calls, 1, '第二次打开不该再请求宿主')
+  assert.equal(second, first, '复用同一份解析结果')
+  assert.equal(app.cachedMap(dataset), first, '挂载前就能同步拿到缓存，不闪「加载中」')
+
+  // 快速连点：同一份正在路上时复用同一个 Promise，只算一次。
+  app.clearMapCache()
+  const [a, b] = await Promise.all([app.loadDatasetMap(dataset), app.loadDatasetMap(dataset)])
+  assert.equal(calls, 2, '并发只发一次请求')
+  assert.equal(a, b)
+
+  // 重新登记 / 数据变了（updatedAt、path、流域数任一变化）→ 缓存失效，重取。
+  for (const changed of [
+    { ...dataset, updatedAt: '2026-12-02T00:00:00Z' },
+    { ...dataset, path: '/data-elsewhere' },
+    { ...dataset, basinCount: 674 },
+  ]) {
+    assert.equal(app.cachedMap(changed), null, '身份变了不能拿旧图糊弄')
+  }
+  await app.loadDatasetMap({ ...dataset, updatedAt: '2026-12-02T00:00:00Z' })
+  assert.equal(calls, 3, '数据变了要重取')
+
+  // 失败不写缓存：下一次打开还会重试，而不是把错误永久缓存住。
+  let failures = 0
+  const broken = loadClient({ fetch: async () => { failures += 1; throw new Error('宿主没响应'); } }).module.__test
+  broken.clearMapCache()
+  await assert.rejects(() => broken.loadDatasetMap(dataset))
+  await assert.rejects(() => broken.loadDatasetMap(dataset))
+  assert.equal(failures, 2, '失败后仍会重试')
+  assert.equal(broken.cachedMap(dataset), null)
+
+  // 组件接线：首帧就用缓存（不闪「加载中」），命中时不发请求；图层按 features 复用。
+  assert.ok(SOURCE.includes('React.useState(function () { return cachedMap(dataset); })'), '挂载首帧直接画缓存')
+  assert.ok(SOURCE.includes('if (hit) { setLocal(hit); return; }'), '命中缓存不请求宿主')
+  assert.ok(SOURCE.includes('var reused = MAP_LAYERS.get(features);'), '重新挂载复用算好的图层，不重投影几万个点')
+})
+
+test('TC-17-30d 数据状态列表与详情对齐：就绪=绿色「就绪」，否则「未就绪」', () => {
+  const { module } = loadClient()
+  const { zh, en } = module.__test.strings
+  assert.equal(zh.statusReady, '就绪')
+  assert.equal(zh.statusIncomplete, '未就绪')
+  assert.equal(en.statusReady, 'Ready')
+  assert.equal(en.statusIncomplete, 'Not ready')
+  // 列表与详情共用同一判定，且就绪不再叫「目录可读」。
+  assert.ok(SOURCE.includes("return t(item.ready ? 'statusReady' : 'statusIncomplete');"), '状态判定统一为 就绪/未就绪')
+  assert.ok(!SOURCE.includes("item.ready ? 'dataDirectoryReadable'"), '就绪不再显示「目录可读」')
+  // 列表标签就绪用绿色 ok（与详情 StatusTag 的 ok 同色），未就绪用 warn。
+  assert.ok(SOURCE.includes("'hyd-tag flag ' + (item.ready ? 'ok' : 'warn')"), '列表就绪=ok 绿、未就绪=warn')
+  const css = module.__test.css()
+  assert.ok(css.includes('.hyd-tag.flag.ok{background:color-mix(in srgb,var(--hyd-ok) 15%,transparent);color:var(--hyd-ok);}'), '列表就绪标签是绿色')
+  assert.ok(css.includes('.hyd-tag.flag.warn{'), '未就绪标签有警示底色')
+  // 状态列表头与标签同列居中，「就绪」正对「状态」。
+  assert.ok(css.includes('.hyd-data-table .hyd-table th:nth-child(2),.hyd-data-table .hyd-table td:nth-child(2){text-align:center;}'), '状态列表头与单元格都居中')
+})
+
 test('TC-17-30 核查区标题不换行、异常要说到「哪一列、什么问题」、卡片时间覆盖有回退', () => {
   const { module } = loadClient();
   const zh = module.__test.strings.zh;
@@ -1306,6 +1498,68 @@ test('可用性面板显示默认覆盖日期和每个流域的具体复核原�
   const tree = api.DatasetAudit({ t: api.t, dataset: { id: 'test', timeRange: ['2000-01-01', '2001-01-01'] } });
   assert.match(textOf(tree), /默认使用数据集时间覆盖.*2000-01-01.*2001-01-01/);
   assert.match(textOf(tree), /B01.*径流缺测 7 步.*其中 5 步超出.*重复时间戳 1 处/);
+});
+
+test('从率定返回的数据页能按原流域、步长和预热覆盖日期启动单流域复核', async () => {
+  const requests = [];
+  const { module } = loadClient({ fetch: async (url, options) => {
+    requests.push({ url, payload: JSON.parse(options.body) });
+    return { ok: true, status: 200, json: async () => ({ ok: true, audit: { status: 'running' } }) };
+  } });
+  const api = module.__test;
+  const focus = { dataset: 'demo', basinId: 'B01', timeUnit: '1D', range: ['1999-12-02', '2001-01-31'] };
+  const tree = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'demo', timeUnits: ['1h', '1D'] }, focus }));
+  const run = tree.find((node) => node.type === 'button' && textOf(node).trim() === '复查此时段');
+  assert.equal(run.props.disabled, false);
+  run.props.onClick();
+  assert.deepEqual(requests, [{ url: '/hydrosystem/api/dataset-audit-start', payload: {
+    dataset: 'demo', kind: 'recheck_basin', basinId: 'B01', timeUnit: '1D', timeRange: focus.range,
+  } }]);
+});
+
+test('率定向导显示所选步长的核查缺项并带原配置进入数据页', async () => {
+  let index = 0;
+  let runEffects = true;
+  const states = [];
+  const requests = [];
+  const review = [];
+  const { module } = loadClient({
+    useEffect(fn) { if (runEffects) fn(); },
+    useState(initial) {
+      const slot = index++;
+      if (!(slot in states)) states[slot] = typeof initial === 'function' ? initial() : initial;
+      return [states[slot], (next) => { states[slot] = typeof next === 'function' ? next(states[slot]) : next; }];
+    },
+    fetch: async (url, options) => {
+      if (!url.endsWith('/calibration-data')) return { ok: true, json: async () => ({ ok: true }) };
+      requests.push(JSON.parse(options.body));
+      return { ok: true, json: async () => ({ ok: true, data: { range: ['1999-12-02', '2001-01-31'], rows: [
+        { id: 'B01', status: 'blocked', missing: ['potential_evapotranspiration'] },
+      ] } }) };
+    },
+  });
+  const api = module.__test;
+  const train = ['2000-01-01', '2000-12-31'];
+  const validation = ['2001-01-01', '2001-01-31'];
+  const render = () => {
+    index = 0;
+    return collect(api.CalibrationWizard({ t: api.t, model: { id: 'xaj', timeUnits: ['1D', '1H'] },
+      datasets: [{ id: 'demo', ready: true, timeUnits: ['1h', '1D'] }], basins: ['B01', 'B02'], onReview: (focus) => review.push(focus),
+      focus: { dataset: 'demo', timeUnit: '1h', draft: { basins: ['B01'], trainPeriod: train, testPeriod: validation, warmup: '30' } },
+    }));
+  };
+  render();
+  runEffects = false;
+  await new Promise((resolve) => setImmediate(resolve));
+  const nodes = render();
+  assert.deepEqual(requests, [{ dataset: 'demo', timeUnit: '1h', trainPeriod: train, testPeriod: validation, warmupLength: 30 }]);
+  assert.ok(nodes.some((node) => node.type === 'span' && textOf(node).trim() === '缺少率定输入'));
+  assert.ok(nodes.find((node) => node.props.type === 'submit').props.disabled);
+  nodes.find((node) => node.type === 'button' && textOf(node).trim() === '去数据页复查').props.onClick();
+  assert.equal(review[0].timeUnit, '1h');
+  assert.equal(review[0].basinId, 'B01');
+  assert.equal(review[0].draft.trainPeriod, train);
+  assert.equal(review[0].draft.warmup, '30');
 });
 
 test('删除弹窗对外部目录只提供移除登记', async () => {
@@ -1616,6 +1870,91 @@ test('TC-17-53 评估起不来时界面要把原因说出来（并发满/环境�
   assert.equal(collect(clean).some((node) => node.props && node.props.role === 'alert'), false);
 });
 
+test('公式样式加载成功时显示排版，失败时显示 MathML，复制始终使用源 LaTeX', async () => {
+  for (const cssAvailable of [true, false]) {
+    const states = [];
+    const effects = [];
+    const calls = [];
+    let copied;
+    let position = 0;
+    const equation = { name: 'Ps', module: 'production', formula: 'Ps = x1',
+      latex: String.raw`\mathit{Ps}=x_{1}`, math: '<math><mi>x</mi></math>', mathHtml: '<span class="katex-display">x</span>' };
+    const { module } = loadClient({
+      clipboard: { async writeText(value) { copied = value; } },
+      useState(initial) {
+        const index = position++;
+        if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
+        return [states[index], (value) => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+      },
+      useEffect(effect) { effects.push(effect); },
+      async fetch(path) {
+        calls.push(path);
+        if (path.endsWith('/katex.css')) return new Response(cssAvailable ? '.katex{}' : '', { status: cssAvailable ? 200 : 404 });
+        return Response.json({ ok: true, graph: { status: 'parsed', view: { equations: [equation], variables: {} } } });
+      },
+    });
+    const app = module.__test;
+    const page = app.CalibrationTab({ t: app.t, catalog: { models: [{ id: 'gr4j' }], externalModels: [] } });
+    const graph = collect(page).find((node) => node.type?.name === 'ModelGraph');
+    const initialPosition = position;
+    effects.length = 0;
+    graph.type(graph.props);
+    effects[0]();
+    await new Promise(setImmediate);
+    assert.deepEqual(calls, ['/hydrosystem/api/model-graph', '/hydrosystem/api/katex.css']);
+    position = initialPosition;
+    const formulas = collect(graph.type(graph.props)).find((node) => node.type?.name === 'GraphEquations');
+    const content = collect(formulas.type(formulas.props));
+    const math = content.find((node) => node.type?.name === 'GraphMath');
+    assert.equal(math.type(math.props).props.dangerouslySetInnerHTML.__html,
+      cssAvailable ? equation.mathHtml : equation.math);
+    const copy = content.find((node) => node.type === 'button' && textOf(node).trim() === 'LaTeX');
+    await copy.props.onClick();
+    assert.equal(copied, equation.latex);
+  }
+});
+
+test('非目录材料的内置模型在界面直接请求静态源码解析', async () => {
+  const states = [];
+  const effects = [];
+  const calls = [];
+  let position = 0;
+  const { module } = loadClient({
+    useState(initial) {
+      const index = position++;
+      if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
+      return [states[index], (value) => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+    },
+    useEffect(effect) { effects.push(effect); },
+    async fetch(path, init) {
+      calls.push([path, JSON.parse(init.body)]);
+      return Response.json({ ok: true, graph: {
+        status: 'partial', entrypoint: 'hydromodel.models.gr5j:gr5j', diagnostics: ['方程待补全'],
+        sourceAnalysis: { version: '0.4.0', files: ['hydromodel/models/gr5j.py'],
+          calls: [{ caller: 'gr5j', callee: 'routing', file: 'hydromodel/models/gr5j.py', line: 180 }],
+          inputs: ['p_and_e'], nodes: 128, edges: 255, diagnosticCount: 1 },
+      } });
+    },
+  });
+  const app = module.__test;
+  const pane = app.CalibrationTab({ t: app.t, catalog: { models: [{ id: 'gr5j', nParams: 5 }], externalModels: [] } });
+  const graph = collect(pane).find((node) => node.type?.name === 'ModelGraph');
+  assert.ok(graph, 'GR5J 应挂载模型解析组件');
+  const tabStateCount = position;
+  effects.length = 0;
+  graph.type(graph.props);
+  effects[0]();
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, [['/hydrosystem/api/model-graph', { model: 'gr5j', action: 'parse', confirmRun: false }]]);
+  position = tabStateCount;
+  const result = graph.type(graph.props);
+  assert.match(textOf(result), /静态源码分析.*方程待补全/s);
+  assert.match(textOf(result), /hydromodel\.models\.gr5j:gr5j.*gr5j → routing/s);
+  const labels = collect(result).filter((node) => node.type === 'button').map((node) => textOf(node).trim());
+  assert.ok(labels.includes('交给 DSH Agent 补全解析'));
+  assert.ok(!labels.includes('生成可运行模型'));
+});
+
 test('模型接入在右栏打开，核对阶段只检查，确认阶段才执行并选中新版本', async () => {
   const states = [];
   let position = 0;
@@ -1651,11 +1990,12 @@ test('模型接入在右栏打开，核对阶段只检查，确认阶段才执�
     return app.ModelOnboarding(wizard.props);
   }
   const selection = collect(renderWizard()).find((node) => node.type === 'input' && node.props.type === 'file');
-  const bytes = new TextEncoder().encode('print("demo")');
+  const source = readFileSync(new URL('../examples/model-onboarding/two_store_daily.py', import.meta.url), 'utf8');
+  const bytes = new TextEncoder().encode(source);
   selection.props.onChange({ currentTarget: { files: [{ name: 'demo.py', size: bytes.length,
     arrayBuffer: async () => bytes.buffer }] } });
   await button(renderWizard(), '检查模型').props.onClick();
-  assert.deepEqual(calls, [['/hydrosystem/api/model-inspect', { files: [{ name: 'demo.py', text: 'print("demo")' }] }]]);
+  assert.deepEqual(calls, [['/hydrosystem/api/model-inspect', { files: [{ name: 'demo.py', text: source }] }]]);
   assert.match(textOf(renderWizard()), /已通过静态检查/);
   button(renderWizard(), '下一步').props.onClick();
   assert.equal(calls.length, 1);
