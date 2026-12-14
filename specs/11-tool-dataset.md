@@ -501,30 +501,55 @@ id 含 `-`（如 `basin-a`）时缓存文件名匹配不上，`read_ts_xrdataset
 | TC-11-47 | CAMELS-CH 目录缺观测文件 | 读序列前抛 `INVALID_INPUT`（不是 `NameError`），message 点名 CAMELS-CH |
 | TC-11-42 | 调用器返回信封 `{ok,data}` | `basinCount` 必须从 `data.total` 取到；真机曾因直读 `result.total` 而静默漏掉枚举结果 |
 
-### R22 CAMELS-CH 的时间覆盖靠抽样取交集，不靠静态表（2026-12-12 用户报「下载完不显示时间范围」）
+### R27 时间覆盖是逐流域的，从最好可用来源推导，永不写死（2026-12-12 用户否定抽样交集方案后定稿）
 
-**现象**：CAMELS-CH 下载完、登记成功（`basinCount:331`、`layoutVerified:true`），但面板的时间范围是空的，
-率定向导也就拿不到默认时间窗。
+**演进**：先报「下载完不显示时间范围」→ 临时方案对 CAMELS-CH 抽样 7 个流域读首末日期取交集（旧 R22 段）。
+用户否定：① 插件里写死 CAMELS-US 的 `1980-01-01~2014-12-31` 是错的；② 抽样取交集脆弱——
+万一抽到的 CSV 是错的？交集之外的流域要率定怎么办？③ 公开数据集自己难道没给范围？
 
-**根因**：`datasetTimeMetadata()`（`src/data/layouts.js`）只对 `camels_us` 有静态时间区间
-（`1980-01-01~2014-12-31`），其他公开别名一律 `timeRange: null`；而 CAMELS-CH 既没有静态表，
-登记时对公开别名又只读已有登记，于是永远补不上。`DataSpec` 第三形态省略 `timeRange` 时正是依赖这个字段。
+**真机证据（全量扫描，非抽样）**：
+- CAMELS-US 674 个流域：起始日真是 1980-01-01 的只有 **590** 个，**84** 个晚于 1980（最晚 1989）；
+  **434** 个流域的**末个有效日**早于 2014-12-31（文件尾部用 `-999` 补齐）。率定用过的 `02202600`
+  真实首末有效日是 `1980-02-14 ~ 2014-09-30`，不是写死的范围。→ 写死范围对几百个流域是假的。
+- CAMELS-CH **官方逐流域时段**就在 `static_attributes/CAMELS_CH_hydrology_attributes_obs.csv` 的
+  `sign_start_date` / `sign_end_date` / `sign_number_of_years` 三列（水文年 10-01~09-30）。
+  331 个流域里 **42** 个 `sign=NaN/0 年`（无完整可用观测年）。
+- **有日期 ≠ 有数据**：CH `2004` 号流域原始文件 14610 行、日期 1981~2020 齐全，但径流有效值 **0 天**（全 NaN）；
+  官方 `sign=NaN` 正确标「无可用观测期」。抽样读首末日期会被它骗到。
+- CAMELS-US 的属性文件（name/topo/clim/hydro）**没有任何逐流域日期列**，只能扫文件。
 
-**裁决**：按 reader 各自的**可验证来源**补，不猜、不硬编码年份。
+**裁决（统一机制，来源是声明表不是核心 if）**：
+1. 登记表存两样：`timeRange` = **包络** `[min start, max end]`（仅展示「这份数据横跨 X~Y」）；
+   `basinCoverage` = **每个流域自己的** `{start, end, source, usableYears?}`（率定用）。
+2. 来源优先级统一规则：**官方逐流域 metadata > 实际文件扫描**。
+   - `camels_ch`：读官方 `sign_*`（一个 CSV 拿全 331 流域，O(1)）；`NaN` → 该流域 `coverage:null` +
+     「无可用观测期」告警，排除出包络。`source:'official'`。
+   - `camels_us`：无官方逐流域日期 → **全量**扫 `usgs_streamflow` 每个文件的**首末有效日**
+     （空格分列 `gage YYYY MM DD value QC`；`value<=-990` 或 `QC=='M'` 视为缺测）。`source:'scan'`。
+   - `selfmade/longterm/…`：**全量**扫 `timeseries/<unit>/<basin>.csv` 首末有效日。`source:'scan'`。
+   - 这是 `src/data/coverage.js` 里的一张声明表（像 `layouts.js`/`readers.js`），核心只有一套引擎。
+3. **全量扫，不抽样**（US 674 文件实测 ~3s，登记时可接受）。坏流域（日期解析不了/值全缺）→
+   该流域 `coverage:null` + 告警，**不进包络**，一个坏文件不带歪整体。
+4. **率定按流域自己的范围**取 70/30 窗：`calibrationPlan(dataset, model, …, basin)` 读
+   `basinCoverage[basin]`，不用包络/交集 → 晚开始、早结束的流域都能率定。
+5. **登记主动取信息**：`register_local` 一律跑覆盖推导落库；`status` 缺失/过期重推；
+   `list`/面板快照只读已落库的值（不在每次轮询重扫几百个文件）。
+6. **可读变量**（`variables`）也从真实来源取，供数据页在路径下方展示：
+   - `camels_ch`：读一个观测 CSV 的表头（`name(unit)`）→ 真实列（**无 PET**，如实展示）。
+   - `camels_us`：上游 reader 声明的 forcing+streamflow+PET/ET 列（`camels_us.py` 源）。
+   - `selfmade`：`timeseries/<unit>_units_info.json`。
+   - **数据侧只展示真实数据情况，不因缺 PET 判定「不能率定」**——有的模型不需要 PET，
+     率定可行性是模型侧的事（用户 m22607）。
 
-- CAMELS-CH：`timeseries/observation_based/CAMELS_CH_obs_based_<id>.csv` 的首行与末行的 `date` 列就是该流域的覆盖段。
-  取 `min(样本数, 7)` 个等距流域，**交集**（最晚的开始、最早的结束）作为整份数据的窗口；流域间不一致时
-  `uniform:false` 并在 hint 里如实说明抽样数与交集。
-- 位置：`camelsChTimeRange()`（`src/data/camels-ch.js`）。
-- 两处落地：`register_local`（新登记就带上）、`status`（老登记缺就补扫并写回登记表）。
-- 读不到任何 CSV 时返回 `null`，hint 提示「读取时请显式给 timeRange」——**不编范围**。
-- 真机值（331 个流域全部一致）：`1981-01-01 ~ 2020-12-31`。
+- 位置：`deriveCoverage()` / `deriveVariables()`（`src/data/coverage.js`）；
+  `datasetTimeMetadata()`（`src/data/layouts.js`）退化为**只透传登记值，不再编造任何范围**。
+- 真机值：CH 官方包络 `1981-10-01 ~ 2020-09-30`（289 个可用流域）；US 包络 `1980-01-01 ~ 2014-12-31`
+  但逐流域各异（`02202600` = `1980-02-14 ~ 2014-09-30`）。
 
 > 顺带修掉一个同源真机缺陷：`dataset_ops._assert_no_surprise_download()` 里用了 `Path`
 > 但模块只在无关函数里局部 import，导致**任何 camels_ch 读序列都变成
 > `INTERNAL NameError: name 'Path' is not defined`**。已改为模块级 `from pathlib import Path`，
 > 并由 TC-11-47 盯住。
 
-> 仍未解决：CAMELS-CH 的 `observation_based` 观测文件**没有潜在蒸散发**（列只有降水/气温/日照/SWE/水位/流量），
-> 而上游 reader 也不接受 `potential_evapotranspiration`/`pet_sim`；因此 CAMELS-CH 目前**不能直接率定**
-> （需要先用 `simulation_based` 的 `pet_sim` 或外部 PET 产品）。是否补这条通道待定。
+> CAMELS-CH 的 `observation_based` 观测文件**没有潜在蒸散发**（列只有降水/气温/日照/SWE/水位/流量）。
+> 数据页如实展示这些变量即可；是否补 `simulation_based` 的 `pet_sim` 率定通道是模型侧的事，另行讨论。

@@ -93,6 +93,17 @@ const OBJECT_IDS_BRANCH = {
     ids: { ...stringArray(), required: true },
     total: { type: 'integer', required: true },
     truncated: { type: 'boolean', required: true },
+    groups: { type: 'array', items: {
+      type: 'object', additionalProperties: false, properties: {
+        field: { type: 'string', required: true },
+        options: { type: 'array', required: true, items: {
+          type: 'object', additionalProperties: false, properties: {
+            value: { type: 'string', required: true }, label: { type: 'string', required: true },
+            ids: { ...stringArray(), required: true },
+          },
+        } },
+      },
+    } },
     hints: HINTS_PROPERTY,
   },
 }
@@ -299,6 +310,10 @@ export function createCatalogToolDefinition(deps) {
       limit: {
         type: 'integer',
         description: 'object_ids 可选：最多返回多少条 id（截断时 truncated=true，total 仍是真实总数）。',
+      },
+      includeBasinGroups: {
+        type: 'boolean',
+        description: 'object_ids 可选：返回本地发行包的原生水文分区，以及每个分区对应的流域编号。',
       },
     },
     output: {

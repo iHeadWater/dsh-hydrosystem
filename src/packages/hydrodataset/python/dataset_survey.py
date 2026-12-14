@@ -6,6 +6,7 @@ import math
 import os
 import sys
 import time
+from itertools import dropwhile
 from pathlib import Path
 
 VARS = ('precipitation', 'potential_evapotranspiration', 'streamflow')
@@ -26,11 +27,12 @@ def _camels_root(root):
     return nested if (nested / 'camels_name.txt').is_file() or (nested / CAMELS_PREFIX).is_dir() else root
 
 
-def _csv_rows(path, delimiter=','):
+def _csv_rows(path, delimiter=',', comments=False):
     if not _file(path):
         return
     with path.open(encoding='utf-8-sig', newline='') as handle:
-        yield from csv.DictReader(handle, delimiter=delimiter)
+        lines = dropwhile(lambda line: not line.strip() or line.lstrip().startswith('#'), handle) if comments else handle
+        yield from csv.DictReader(lines, delimiter=delimiter, skipinitialspace=delimiter == ' ')
 
 
 def _id(row, camels=False):
@@ -56,6 +58,71 @@ def _xy(lon, lat):
 
 def _value(row, keys):
     return next((row[key] for key in keys if row.get(key) not in (None, '')), None)
+
+
+# 每个发行包选用一个原生水文分区字段。
+_AUS_TABLE = 'CAMELS_AUS_Attributes&Indices_MasterTable.csv'
+_BR_LOCATION = '01_CAMELS_BR_attributes/camels_br_location.txt'
+_IND_NAMES = 'attributes_csv/camels_ind_name.csv'
+_LAMAH_GAUGES = 'D_gauges/1_attributes/Gauge_attributes.csv'
+_ESTREAMS_GAUGES = 'streamflow_gauges/estreams_gauging_stations.csv'
+_BASIN_REGION_TABLES = {
+    'camels_us': (('camels_name.txt',), ';', 'huc_02', 'huc_02'),
+    'camels_aus': (('CAMELS_AUS/' + _AUS_TABLE, _AUS_TABLE, 'CAMELS_AUS/04_attributes/' + _AUS_TABLE),
+                   ',', 'drainage_division', 'drainage_division'),
+    # CAMELS-BR 1.2 移除了 gauge_region，只显示旧版确实提供的分区。
+    'camels_br': (('CAMELS_BR/1.1/' + _BR_LOCATION, 'CAMELS_BR/' + _BR_LOCATION, _BR_LOCATION,
+                   'CAMELS_BR/01_CAMELS_BR_attributes/' + _BR_LOCATION), ' ', 'river_region', 'gauge_region'),
+    'camels_ind': (('CAMELS_IND/' + _IND_NAMES, 'CAMELS_IND/*/' + _IND_NAMES, _IND_NAMES),
+                   ',', 'river_basin', 'river_basin'),
+    'lamah_ce': (('LamaHCE/' + _LAMAH_GAUGES, 'LamaHCE/2_LamaH-CE_daily/' + _LAMAH_GAUGES,
+                  'LamaHCE/1_LamaH-CE_daily_hourly/' + _LAMAH_GAUGES, _LAMAH_GAUGES), ';', 'river_region', 'region'),
+    'estreams': (('EStreams/' + _ESTREAMS_GAUGES, 'EStreams/EStreams/' + _ESTREAMS_GAUGES,
+                  'EStreams/EStreams/EStreams/' + _ESTREAMS_GAUGES, _ESTREAMS_GAUGES),
+                  ',', 'watershed_group', 'watershed_group'),
+}
+_HUC2_NAMES = dict(zip((f'{index:02d}' for index in range(1, 19)), (
+    'New England', 'Mid-Atlantic', 'South Atlantic-Gulf', 'Great Lakes', 'Ohio', 'Tennessee',
+    'Upper Mississippi', 'Lower Mississippi', 'Souris-Red-Rainy', 'Missouri', 'Arkansas-White-Red',
+    'Texas-Gulf', 'Rio Grande', 'Upper Colorado', 'Lower Colorado', 'Great Basin', 'Pacific Northwest', 'California',
+)))
+
+
+def basin_groups(params):
+    reader = params['reader']
+    table = _BASIN_REGION_TABLES.get(reader)
+    if table is None:
+        return {'groups': []}, []
+    patterns, delimiter, field, column = table
+    root = Path(params['uri'])
+    camels_us = reader == 'camels_us'
+    if camels_us:
+        root = _camels_root(root)
+    ids = set(params['basinIds'])
+    membership = {}
+    files = dict.fromkeys(path for pattern in patterns for path in sorted(root.glob(pattern)))
+    for path in files:
+        try:
+            for row in _csv_rows(path, delimiter, comments=True):
+                row = {key.strip().lower(): value for key, value in row.items() if key}
+                # EStreams 的 basin_id 对应它自己的时序编号，gauge_id 是原站号。
+                basin = _id(row, camels_us)
+                if basin not in ids:
+                    continue
+                value = (row.get(column) or '').strip()
+                if not value or value.lower() in ('na', 'nan', 'n/a', 'null', 'none', '-', '-999'):
+                    continue
+                membership.setdefault(basin, value.zfill(2) if camels_us and value.isdigit() else value)
+        except (OSError, UnicodeError, csv.Error):
+            continue
+    options = {}
+    for basin, value in membership.items():
+        options.setdefault(value, []).append(basin)
+    values = []
+    for value, members in sorted(options.items()):
+        name = _HUC2_NAMES.get(value) if camels_us else None
+        values.append({'value': value, 'label': f'{value} · {name}' if name else value, 'ids': sorted(members)})
+    return {'groups': [{'field': field, 'options': values}] if values else []}, []
 
 
 def _attributes(row, local_area=False):
@@ -368,15 +435,27 @@ def _measure(series, freq, period, optional=()):
     # 结构性缺测的可选变量（如 CAMELS-CH 观测版不提供 PET 时序，只有静态属性 pet_mean）：
     # 整列没有任何有效值时不判死整个流域，只按其余变量评估可用性，并降级为 review 说明限制。
     optional_missing = [name for vi, name in enumerate(VARS)
-                        if name in optional and not finite[vi].any()]
+                        if name in optional and not np.isfinite(cleaned[vi].to_numpy()).any()]
     required = [vi for vi, name in enumerate(VARS) if name not in optional_missing]
-    paired = int(valid[required].all(axis=0).sum()) if required else int(valid.all(axis=0).sum())
+    usable = valid[required].all(axis=0) if required else valid.all(axis=0)
+    paired = int(usable.sum())
     days = (end - start).days + 1
     short_daily_window = freq == 'D' and days < 365
     status = 'blocked' if paired == 0 else 'review' if (
         not valid.all() or duplicate or invalid_time or out_of_order or off_grid or short_daily_window
         or optional_missing
     ) else 'ready'
+    # 仅按日给出可直接重查的范围，时间轴未解决或存在缺列时先处理源数据。
+    continuous = {}
+    if (freq == 'D' and 0 < paired < len(index) and index[0] == index[0].normalize()
+            and not (duplicate or invalid_time or out_of_order or off_grid or optional_missing)):
+        edges = np.flatnonzero(np.diff(usable, prepend=False, append=False))
+        starts, stops = edges[::2], edges[1::2]
+        lengths = stops - starts
+        longest = int(lengths.argmax())
+        first, last = index[starts[longest]], index[stops[longest] - 1]
+        continuous = {'continuousUsableRange': [first.date().isoformat(), last.date().isoformat()],
+                      'continuousUsableSteps': int(lengths[longest])}
     # 缺测/负值的具体日期：每个变量最多取前 5 个样例，便于界面直接指出「哪天」出了问题，
     # 又不会让大流域（上万天）的报告膨胀。计数仍由 missing/negative 给出全量。
     missing_sample = {}
@@ -391,7 +470,7 @@ def _measure(series, freq, period, optional=()):
     return {'status': status, 'window': [start.date().isoformat(), end.date().isoformat()], 'steps': len(index),
             'usableSteps': paired, 'missing': dict(zip(VARS, map(int, (~finite).sum(axis=1)))),
             'outsideCoverage': dict(zip(VARS, outside)), 'coverageByVariable': coverage,
-            'shortDailyWindow': short_daily_window,
+            'shortDailyWindow': short_daily_window, **continuous,
             **({'reason': 'no-usable-steps'} if paired == 0 else {}),
             **({'optionalMissing': optional_missing} if optional_missing else {}),
             'negative': dict(zip(VARS, map(int, negative.sum(axis=1)))),
@@ -406,6 +485,8 @@ def usability(params):
     root = Path(params['uri'])
     reader = params['reader']
     period = params.get('timeRange')
+    selected_basin = params.get('basinId')
+    selected_unit = params.get('timeUnit') if selected_basin is not None else None
     results = []
     loaders = []
     if reader == 'camels_us':
@@ -497,10 +578,16 @@ def usability(params):
     intervals = {'1D': 'D', '1h': 'h', '3h': '3h', '8D': '8D', '1M': 'MS'}
     for loader in loaders:
         unit, ids, load = loader[0], loader[1], loader[2]
+        if selected_unit is not None and unit != selected_unit:
+            continue
+        if selected_basin is not None:
+            ids = (selected_basin,) if selected_basin in ids else ()
         optional = loader[3] if len(loader) > 3 else ()
         for basin in ids:
             by_basin.setdefault(basin, []).append((unit, intervals.get(unit), load, optional))
     total = len(by_basin)
+    if selected_basin is not None and not total:
+        raise ops.HydroError('INVALID_INPUT', '当前数据集清单中没有该流域与步长的组合。')
     last_report = float('-inf')
     counts = dict.fromkeys(('ready', 'review', 'blocked'), 0)
     for checked, (basin, checks) in enumerate(by_basin.items()):
@@ -526,7 +613,8 @@ def usability(params):
         counts[status] += 1
     _progress(total, total)
     return {'status': 'checked' if total else 'unverified', 'total': total, 'counts': counts,
-            'variables': list(VARS), 'timeRange': period, 'results': results}, []
+            'variables': list(VARS), 'timeRange': period, 'results': results,
+            **({'basinId': selected_basin} if selected_basin is not None else {})}, []
 
 
 def _progress(done, total):

@@ -1,17 +1,17 @@
 // @ts-check
 /**
- * CAMELS-CH 的时间覆盖补扫（specs/11 R26）。
+ * CAMELS-CH 的逐流域时间覆盖（specs/11 R27 / TC-11-45..46）。
  *
- * 背景：`datasetTimeMetadata()` 只对 camels_us 有静态时间表；CAMELS-CH 的登记表
- * 因此长期是 `timeRange: null`，面板只能显示「未知」，率定向导也拿不到默认时间窗。
- * 现在改为抽样读若干流域的观测 CSV 取**交集**，并在 register / status 两处落地。
+ * 背景：旧方案抽样读观测 CSV 取交集，被用户否定（脆弱、会骗到全 NaN 流域）。
+ * 现改为读**官方逐流域属性** `CAMELS_CH_hydrology_attributes_obs.csv` 的
+ * sign_start_date / sign_end_date / sign_number_of_years（水文年），
+ * sign=NaN/0 年的流域标「无可用观测期」并排除出包络。register / status 两处落地。
  */
 
 import assert from 'node:assert/strict'
 import { join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 
-import { camelsChTimeRange } from '../../src/data/camels-ch.js'
 import { handleDatasetAction } from '../../src/packages/hydrodataset/tools/dataset.logic.js'
 import { datasetRecordPath } from '../../src/data/registry.js'
 import { createFakeIo } from '../support/fake-io.mjs'
@@ -29,34 +29,36 @@ const ATTRIBUTES = [
 ]
 
 /**
- * 一份观测 CSV。
- * @param {string} start
- * @param {string} end
+ * 官方水文属性表：首行 # 注释 + 表头 + 逐流域 sign_*。
+ * 1000 = NaN/0 年（无可用期）；1001 = 晚开始；其余 1981-10-01~2020-09-30/39 年。
  */
-function observationCsv(start, end) {
-  return 'date,discharge_vol(m3/s),discharge_spec(mm/d)\n'
-    + `${start},NaN,NaN\n${start},1.2,0.9\n${end},2.4,1.8\n`
+function hydrologyAttributes() {
+  const rows = IDS.map((id) => {
+    if (id === '1000') return `${id},NaN,NaN,0,NaN`
+    if (id === '1001') return `${id},1996-10-01,2018-09-30,22,1.5`
+    return `${id},1981-10-01,2020-09-30,39,2.0`
+  })
+  return '# Hydrological signatures (observation-based).\n'
+    + 'gauge_id,sign_start_date,sign_end_date,sign_number_of_years,q_mean\n'
+    + rows.join('\n') + '\n'
 }
 
 /**
- * 造一份「已解压齐全」的 CAMELS-CH 假发布目录。
- * @param {{ranges?: Record<string, [string, string]>}} [options]
+ * 造一份「已解压齐全」的 CAMELS-CH 假发布目录（含官方 sign_* 属性表）。
  * @returns {any}
  */
-function camelsChIo(options = {}) {
+function camelsChIo() {
   /** @type {Record<string, string>} */
   const files = {}
   for (const name of ATTRIBUTES) {
     files[join(BASE, 'static_attributes', `CAMELS_CH_${name}.csv`)] = 'gauge_id,x\n'
   }
+  files[join(BASE, 'static_attributes', 'CAMELS_CH_hydrology_attributes_obs.csv')] = hydrologyAttributes()
   files[join(BASE, 'static_attributes', 'CAMELS_CH_glacier_attributes.csv')] =
     'gauge_id,glacier_area\n' + IDS.map((id) => `${id},0.1`).join('\n') + '\n'
-  for (const [id, range] of Object.entries(options.ranges ?? {})) {
-    files[join(SERIES, `CAMELS_CH_obs_based_${id}.csv`)] = observationCsv(range[0], range[1])
-  }
   for (const id of IDS) {
-    const key = join(SERIES, `CAMELS_CH_obs_based_${id}.csv`)
-    files[key] ??= observationCsv('1981-01-01', '2020-12-31')
+    files[join(SERIES, `CAMELS_CH_obs_based_${id}.csv`)] =
+      'date,discharge_vol(m3/s),discharge_spec(mm/d)\n1981-10-01,1.2,0.9\n2020-09-30,2.4,1.8\n'
   }
   for (const ext of ['shp', 'shx', 'dbf', 'prj']) {
     files[join(BASE, 'catchment_delineations', `CAMELS_CH_catchments.${ext}`)] = 'x'
@@ -73,57 +75,73 @@ function makeConfig() {
   return { datasetsDir: DATASETS_DIR, registryDir: REGISTRY_DIR, installTimeoutMs: 60_000 }
 }
 
-describe('camelsChTimeRange：抽样取交集（TC-11-45）', () => {
-  it('所有流域一致时直接给出同一个窗口', async () => {
-    const io = camelsChIo()
-    const span = await camelsChTimeRange(io, BASE, IDS)
-    assert.deepEqual(span?.timeRange, ['1981-01-01', '2020-12-31'])
-    assert.equal(span?.uniform, true)
-    assert.equal(span?.sampled, 7)
-  });
-
-  it('起止不一致时取交集（最晚的开始 + 最早的结束），并标记 uniform=false', async () => {
-    const io = camelsChIo({ ranges: { '1000': ['1990-01-01', '2020-12-31'] } })
-    const span = await camelsChTimeRange(io, BASE, IDS)
-    assert.deepEqual(span?.timeRange, ['1990-01-01', '2020-12-31'])
-    assert.equal(span?.uniform, false);
-  });
-
-  it('一个文件都读不到时返回 null（不编造范围）', async () => {
-    const io = createFakeIo({ dirs: [BASE, SERIES] })
-    assert.equal(await camelsChTimeRange(io, BASE, IDS), null);
-  });
-
-  it('没有可用流域 id 时返回 null', async () => {
-    const io = camelsChIo()
-    assert.equal(await camelsChTimeRange(io, BASE, []), null);
-  });
-});
-
-describe('CAMELS-CH 登记与 status 会补上时间范围（TC-11-46）', () => {
-  it('register_local 落库时写入 timeRange', async () => {
+describe('CAMELS-CH 登记用官方 sign_* 推导覆盖（TC-11-45）', () => {
+  it('register_local 落库 timeRange=官方包络，basinCoverage 逐流域，NaN 流域排除', async () => {
     const io = camelsChIo()
     const result = await handleDatasetAction(
       { action: 'register_local', id: 'camels_ch', path: join(DATASETS_DIR, 'camels_ch') },
       { config: makeConfig(), io },
     )
-    assert.deepEqual(result.registered.timeRange, ['1981-01-01', '2020-12-31']);
-    const record = JSON.parse(String(io.files.get(datasetRecordPath(REGISTRY_DIR, 'camels_ch'))));
-    assert.deepEqual(record.timeRange, ['1981-01-01', '2020-12-31']);
-    assert.equal(record.basinCount, 331);
-  });
+    // 包络 = 可用流域 min start / max end（水文年），不是 raw 文件的 1981-01-01~2020-12-31
+    assert.deepEqual(result.registered.timeRange, ['1981-10-01', '2020-09-30'])
+    assert.deepEqual(result.registered.coverage, { coveredBasins: 330, unusableBasins: 1 })
+    const record = JSON.parse(String(io.files.get(datasetRecordPath(REGISTRY_DIR, 'camels_ch'))))
+    assert.deepEqual(record.timeRange, ['1981-10-01', '2020-09-30'])
+    assert.equal(record.basinCount, 331)
+    assert.deepEqual(record.basinCoverage['1009'], { start: '1981-10-01', end: '2020-09-30', source: 'official', usableYears: 39 })
+    assert.deepEqual(record.basinCoverage['1001'], { start: '1996-10-01', end: '2018-09-30', source: 'official', usableYears: 22 })
+    assert.equal(record.basinCoverage['1000'], null)
+  })
+})
 
-  it('老登记表缺 timeRange 时，status 补扫并写回', async () => {
-    const io = camelsChIo();
+describe('CAMELS-CH status 缺失时补推导并写回（TC-11-46）', () => {
+  it('老登记表缺 timeRange/basinCoverage 时，status 用官方属性补推导并写回', async () => {
+    const io = camelsChIo()
     io.files.set(datasetRecordPath(REGISTRY_DIR, 'camels_ch'), JSON.stringify({
       schemaVersion: 1, id: 'camels_ch', kind: 'public', reader: 'camels_ch',
       path: join(DATASETS_DIR, 'camels_ch'), timeUnits: ['1D'], basinCount: 331,
       timeRange: null, layoutVerified: true,
-    }));
-    const result = await handleDatasetAction({ action: 'status', id: 'camels_ch' }, { config: makeConfig(), io });
-    assert.deepEqual(result.dataset.timeRange, ['1981-01-01', '2020-12-31']);
-    assert.ok(result.hints.some((hint) => hint.includes('已补扫为 1981-01-01~2020-12-31')));
-    const record = JSON.parse(String(io.files.get(datasetRecordPath(REGISTRY_DIR, 'camels_ch'))));
-    assert.deepEqual(record.timeRange, ['1981-01-01', '2020-12-31']);
-  });
-});
+    }))
+    const result = await handleDatasetAction({ action: 'status', id: 'camels_ch' }, { config: makeConfig(), io })
+    assert.deepEqual(result.dataset.timeRange, ['1981-10-01', '2020-09-30'])
+    assert.deepEqual(result.dataset.coverage, { coveredBasins: 330, unusableBasins: 1 })
+    assert.ok(result.hints.some((hint) => hint.includes('已推导时间覆盖 1981-10-01~2020-09-30') && hint.includes('官方逐流域属性')))
+    const record = JSON.parse(String(io.files.get(datasetRecordPath(REGISTRY_DIR, 'camels_ch'))))
+    assert.deepEqual(record.timeRange, ['1981-10-01', '2020-09-30'])
+    assert.equal(record.basinCoverage['1000'], null)
+  })
+
+  it('status 如实展示观测变量（无 PET），不判定能否率定', async () => {
+    const io = camelsChIo()
+    await handleDatasetAction(
+      { action: 'register_local', id: 'camels_ch', path: join(DATASETS_DIR, 'camels_ch') },
+      { config: makeConfig(), io },
+    )
+    const result = await handleDatasetAction({ action: 'status', id: 'camels_ch' }, { config: makeConfig(), io })
+    assert.ok(result.dataset.variables)
+    assert.equal(result.dataset.variables['discharge_vol'], 'm3/s')
+    assert.equal('potential_evapotranspiration' in result.dataset.variables, false)
+  })
+
+  it('覆盖已在登记表、只缺变量时，status 也要把变量写回登记表（回归：变量曾只回返回体不落库）', async () => {
+    const io = camelsChIo()
+    // 模拟 R27 之前登记的老记录：timeRange/basinCoverage 已有，variables 仍是 null。
+    io.files.set(datasetRecordPath(REGISTRY_DIR, 'camels_ch'), JSON.stringify({
+      schemaVersion: 1, id: 'camels_ch', kind: 'public', reader: 'camels_ch',
+      path: join(DATASETS_DIR, 'camels_ch'), timeUnits: ['1D'], basinCount: 331,
+      timeRange: ['1981-10-01', '2020-09-30'],
+      basinCoverage: { '1009': { start: '1981-10-01', end: '2020-09-30', source: 'official', usableYears: 39 } },
+      variables: null, layoutVerified: true,
+    }))
+    const result = await handleDatasetAction({ action: 'status', id: 'camels_ch' }, { config: makeConfig(), io })
+    assert.equal(result.dataset.variables['discharge_vol'], 'm3/s')
+    // 关键：list/面板快照只读登记表，所以变量必须真的落库，而不是只出现在本次返回体。
+    const record = JSON.parse(String(io.files.get(datasetRecordPath(REGISTRY_DIR, 'camels_ch'))))
+    assert.ok(record.variables, '变量必须写回登记表')
+    assert.equal(record.variables['discharge_vol'], 'm3/s')
+    assert.equal('potential_evapotranspiration' in record.variables, false)
+    // 覆盖已在，不应被这次写回弄丢。
+    assert.deepEqual(record.timeRange, ['1981-10-01', '2020-09-30'])
+    assert.equal(record.basinCoverage['1009'].usableYears, 39)
+  })
+})

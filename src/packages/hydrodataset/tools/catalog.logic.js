@@ -126,9 +126,18 @@ export async function handleCatalogAction(args, deps) {
 
   // limit 要在调 Python 之前校验：参数错了不该付出一次子进程启动。
   const limit = action === 'object_ids' ? readLimit(params.limit) : null
+  if (action === 'object_ids' && params.includeBasinGroups === true) request.includeBasinGroups = true
 
   const result = await callPython(deps, request, action)
-  return shapeResult(action, datasetId, record, result, limit)
+  const output = shapeResult(action, datasetId, record, result, limit)
+  if (request.includeBasinGroups === true) {
+    const groups = Array.isArray(result.data?.groups) ? result.data.groups : []
+    const ids = new Set(Array.isArray(output.ids) ? output.ids : [])
+    output.groups = groups.map((group) => ({ ...group, options: group.options.map((option) => ({
+      ...option, ids: option.ids.filter((id) => ids.has(id)),
+    })).filter((option) => option.ids.length > 0) })).filter((group) => group.options.length > 0)
+  }
+  return output
 }
 
 /* ------------------------------------------------------------------ *

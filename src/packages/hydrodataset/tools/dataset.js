@@ -111,6 +111,27 @@ function nullableVariableUnits() {
 }
 
 /**
+ * 逐流域覆盖摘要（specs/11 R27）：可用流域数 / 无可用观测期流域数。
+ * 完整的逐流域 {start,end,source} 表落在登记表 basinCoverage，率定按流域取窗；
+ * 工具返回体只给摘要，避免把几百个流域的明细塞进对话。
+ */
+function nullableCoverageSummary() {
+  return {
+    oneOf: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          coveredBasins: { type: 'integer', required: true, description: '有可用观测期的流域数。' },
+          unusableBasins: { type: 'integer', required: true, description: '无可用观测期（官方标 NaN / 全缺测）的流域数，已排除出时间包络。' },
+        },
+      },
+      { type: 'null' },
+    ],
+  }
+}
+
+/**
  * `registered` 摘要（register_local 与 download 共用同一形状）。
  * @returns {Record<string, any>}
  */
@@ -129,8 +150,9 @@ function registeredSummarySchema() {
       layoutVerified: { type: 'boolean', required: true, description: '是否用核对过的目录骨架验证过数据根（false 表示登记成功但不保证能直接读取）。' },
       ready: { type: 'boolean', required: true, description: '轻量就绪检查结果（目录 + attributes 表头）；不是数据完整性保证。' },
       basinCount: { ...nullableInteger(), required: true, description: '流域个数；拿不到时为 null（用 status 补扫）。' },
-      timeRange: { ...nullableTimeRange(), required: true, description: '时间范围（近似）；拿不到时为 null。' },
-      variables: { ...nullableVariableUnits(), required: true, description: '变量名 → 单位（来自 units info / 属性表）；拿不到时为 null。' },
+      timeRange: { ...nullableTimeRange(), required: true, description: '时间包络 [最早开始, 最晚结束]（逐流域推导）；拿不到时为 null。' },
+      variables: { ...nullableVariableUnits(), required: true, description: '变量名 → 单位（来自 units info / 属性表 / 观测表头）；拿不到时为 null。' },
+      coverage: { ...nullableCoverageSummary(), required: true, description: '逐流域覆盖摘要；未推导时为 null。' },
       missing: {
         type: 'array',
         items: { type: 'string' },
@@ -195,7 +217,8 @@ const LIST_BRANCH = {
           path: { type: 'string', required: true, description: '数据目录绝对路径。' },
           layoutVerified: { type: 'boolean', required: true, description: '数据根是否经核对过的目录骨架验证过；false 表示登记成功但不保证能直接读取。' },
           basinCount: nullableInteger(),
-          timeRange: { ...nullableTimeRange(), description: '近似时间范围；未知为 null。与 status 同源。' },
+          timeRange: { ...nullableTimeRange(), description: '时间包络；未知为 null。与 status 同源。' },
+          variables: { ...nullableVariableUnits(), description: '变量 → 单位；未知为 null。' },
           readinessUnverified: { type: 'boolean', description: '缺少可核对的规则，读取状态待确认。' },
           hints: { type: 'array', items: { type: 'string' }, required: true, description: '该条目的提示（一般为空）。' },
         },
@@ -223,9 +246,10 @@ const STATUS_BRANCH = {
         reader: { type: 'string', required: true, description: 'reader 别名。' },
         path: { type: 'string', required: true, description: '数据目录绝对路径。' },
         timeUnits: { ...nullableStringArray(), required: true, description: '时间步长列表；不需要步长的 reader 为 null。' },
-        variables: { ...nullableVariableUnits(), required: true, description: '变量 → 单位（读 timeseries/<unit>_units_info.json）；未知为 null。' },
-        basinCount: { ...nullableInteger(), required: true, description: 'attributes.csv 的数据行数；未知为 null。' },
-        timeRange: { ...nullableTimeRange(), required: true, description: '近似时间范围（只读每个 <unit>/ 第一个 CSV 的首末行）；未知为 null。' },
+        variables: { ...nullableVariableUnits(), required: true, description: '变量 → 单位（公开数据集读观测表头/上游声明，自制读 units_info）；未知为 null。只展示真实变量，不据此判定能否率定。' },
+        basinCount: { ...nullableInteger(), required: true, description: '流域个数；未知为 null。' },
+        timeRange: { ...nullableTimeRange(), required: true, description: '时间包络 [最早开始, 最晚结束]（逐流域推导，永不写死）；未知为 null。' },
+        coverage: { ...nullableCoverageSummary(), required: true, description: '逐流域覆盖摘要；未推导时为 null。' },
         ready: { type: 'boolean', required: true, description: '目录与必需文件是否齐备。' },
         missing: {
           type: 'array',
@@ -374,7 +398,7 @@ export function createDatasetToolDefinition(deps) {
       '- size：测量登记目录大小，单位字节。',
       '- basin_map：读取真实的流域边界或坐标，返回 GeoJSON 产物。缺少可靠空间信息时返回 unavailable。',
       '- check_integrity：按已核对的发行清单或本地目录约定检查文件与流域齐全性。没有可比对清单时返回 unverified。',
-      '- check_usability：确定性检查每个流域的降水、潜在蒸散和径流，按流域报告缺测、负值、时间轴问题。',
+      '- check_usability：确定性检查降水、潜在蒸散和径流，默认覆盖全部流域。也可传 basinId 和 timeRange 单独复查一个流域。日序列可计算时给出最长连续有效时段（continuousUsableRange）。',
       '  可用 timeRange 指定日期范围，始终检查全部流域。完整逐流域报告可从 result 附带的 artifact 路径读取。',
       '',
       '典型流程：register_local → hydro_catalog 看流域/属性 → hydro_series 取时序 → hydro_diagnose / hydro_plot。',
@@ -408,7 +432,7 @@ export function createDatasetToolDefinition(deps) {
         type: 'string',
         enum: [...TIME_UNITS],
         description: `时间步长（注意大小写：${TIME_UNITS.join(' / ')}）。selfmade/longterm/floodevent 必填；`
-          + '一个目录下有多个步长时改用 timeUnits。',
+          + '一个目录下有多个步长时改用 timeUnits。check_usability 与 basinId 同时给时，可指定复查步长。',
       },
       timeUnits: {
         type: 'array',
@@ -433,6 +457,10 @@ export function createDatasetToolDefinition(deps) {
       dataset: {
         type: 'string',
         description: '数据集 ID，用于下载、大小、流域地图及两类核查。',
+      },
+      basinId: {
+        type: 'string',
+        description: 'check_usability 可选：指定一个流域复查，保留编号前导零，并提供 timeRange。',
       },
       timeRange: {
         type: 'array',

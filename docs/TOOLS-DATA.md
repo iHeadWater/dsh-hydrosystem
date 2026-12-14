@@ -14,6 +14,7 @@
 | `hydro_plot` | 绘制时序、降雨与径流、散点、箱线、经验分布、热图、流量历时曲线及地图。图种与依赖要求由工具参数提供。 |
 | `hydro_convert` | 换算流量、径流深和体积等水文量，跨量纲换算按需提供流域面积和步长。 |
 | `hydro_model` | 查看内置与已接入模型、参数范围、算法、目标函数和率定依赖。 |
+| `hydro_model_graph` | [解析模型](MODEL-ONBOARDING.md)、查询方程与参数依赖、导出和转换材料、生成待审阅日模型、核对径流。 |
 | `hydro_calibrate` | 用训练期数据估计参数，记录拟合指标、评估次数与参数，并保存率定产物。 |
 | `hydro_simulate` | 用显式参数或既有率定产物生成模拟结果。 |
 | `hydro_evaluate` | 用既有率定参数在验证期计算指标，验证期可从率定产物中读取。 |
@@ -30,6 +31,8 @@ hydro_dataset { action: "check_usability", dataset: "camels_us", timeRange: ["20
 hydro_series { action: "read_ts", dataset: "camels_us", gageIds: ["01013500"], variables: ["streamflow"], timeRange: ["2000-01-01", "2001-12-31"] }
 ```
 
+- `register_local` 登记时主动推导时间覆盖与可读变量并落库；`status` 在缺失时补推导并写回。时间覆盖是**逐流域**的：登记表存 `timeRange`（整份数据的包络，最早开始~最晚结束，仅展示）与 `basinCoverage`（每个流域自己的 `{start, end, source, usableYears}`，率定用）。来源按统一优先级取——**官方逐流域属性 > 实际文件扫描**：CAMELS-CH 读官方 `sign_start_date/sign_end_date/sign_number_of_years`（一个属性表拿全所有流域，`NaN` 标「无可用观测期」并排除出包络）；CAMELS-US 与自制目录无官方逐流域日期，**全量**扫描每个流域文件的首末**有效**日（缺测哨兵与缺测标记不算有效）。坏流域（日期解析不了或值全缺）记 `coverage:null` 并告警，不污染整体。**任何数据集都不写死时间范围。**
+- `variables` 是真实可读的变量名→单位：CAMELS-CH 读观测文件表头（如 `discharge_vol(m3/s)`、`precipitation(mm/d)`，**没有潜在蒸散发就如实不列**）；CAMELS-US 取上游读取器声明的 forcing+径流+PET/ET 列；自制目录读 `timeseries/<unit>_units_info.json`。数据页在路径下方如实展示这些变量。**数据侧只呈现真实数据情况，不据此判定能否率定**——有的模型不需要潜在蒸散发，率定可行性由模型侧决定。
 - `size` 返回登记目录中的文件大小统计。
 - `basin_map` 从真实边界或点位生成 GeoJSON。需要的空间资料无法识别时，返回不可用状态。
 - `check_integrity` 核对 CAMELS-US 发行文件、CAMELS-CH 观测版发行的核心属性和时序文件及流域边界，以及自制目录的结构。缺少可比对清单的公开数据集会显示「未验证」。

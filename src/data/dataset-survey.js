@@ -5,6 +5,7 @@ import { ERROR_CODES, HydroToolError } from '../bridge/errors.js'
 import { directoryBytes } from './doctor.js'
 import { DATASET_ID_PATTERN, readDatasetRecord } from './registry.js'
 import { inspectCamelsCh } from './camels-ch.js'
+import { TIME_UNITS } from './readers.js'
 
 export const SURVEY_ACTIONS = Object.freeze(['size', 'basin_map', 'check_integrity', 'check_usability'])
 const PYTHON_OPS = {
@@ -45,18 +46,33 @@ function auditTimeRange(value, record) {
   return validTimeRange(legacyRange) ? legacyRange : null
 }
 
+export function readBasinAuditSelection(input) {
+  const { basinId, timeRange, timeUnit } = input ?? {}
+  if (typeof basinId !== 'string' || !basinId.trim() || basinId === '.' || basinId === '..' || /[/\\\0]/.test(basinId)) {
+    throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '请提供有效的流域编号。')
+  }
+  if (!validTimeRange(timeRange)) {
+    throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '单流域复查需要有效的起止日期（YYYY-MM-DD）。')
+  }
+  if (timeUnit !== undefined && !TIME_UNITS.includes(timeUnit)) {
+    throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '单流域复查的时间步长不受支持。')
+  }
+  return { basinId, timeRange, timeUnit }
+}
+
 export async function runDatasetSurvey(action, input, deps, options = {}) {
   const dataset = input.dataset
   const record = options.record ?? await surveyRecord(dataset, deps)
   if (action === 'size') {
     return { bytes: await directoryBytes(deps.io, record.path, 0, true) }
   }
-  const timeRange = action === 'check_usability' ? auditTimeRange(input.timeRange, record) : null
+  const selection = action === 'check_usability' && input.basinId !== undefined ? readBasinAuditSelection(input) : null
+  const timeRange = action === 'check_usability' ? selection?.timeRange ?? auditTimeRange(input.timeRange, record) : null
   let camelsCh = null
   if (record.reader === 'camels_ch' && (action === 'check_integrity' || action === 'check_usability')) {
     const scan = await inspectCamelsCh(deps.io, record.path)
     if (action === 'check_integrity') return scan.integrity
-    if (scan.requiredMissing.length) {
+    if (!selection && scan.requiredMissing.length) {
       return { status: 'blocked', reason: 'incomplete-release', timeRange, total: 0,
         missing: scan.requiredMissing, missingCount: scan.requiredMissing.length }
     }
@@ -68,6 +84,7 @@ export async function runDatasetSurvey(action, input, deps, options = {}) {
   }
   const response = await deps.invoke('./python/dataset_ops.py', {
     op, reader: record.reader, uri: record.path, timeUnits: record.timeUnits, timeRange,
+    ...(selection ? { basinId: selection.basinId, timeUnit: selection.timeUnit } : {}),
     ...(camelsCh ? { camelsCh } : {}),
   }, { operation: action, ...options.python })
   return response.data
@@ -97,7 +114,7 @@ export async function datasetSurveyTool(action, input, deps) {
     summary.points = summary.total - summary.boundaries
   }
   if (missing) summary.examples = missing.slice(0, 15)
-  if (results) summary.examples = results.filter((row) => row.status !== 'ready').slice(0, 10)
+  if (results) summary.examples = result.basinId ? results : results.filter((row) => row.status !== 'ready').slice(0, 10)
   const output = { action, dataset, result: summary, artifact: null }
   if ((!features?.length && !results?.length && !missing?.length) || !deps.artifacts) return output
   const name = features ? 'basins.geojson' : 'report.json'

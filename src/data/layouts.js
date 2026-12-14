@@ -112,18 +112,23 @@ export function canVerifyLayout(reader) {
 }
 
 /**
- * Published period and step of the US daily release identified by the CAMELS-US layout.
+ * 透传登记表里**已落库**的时间步长与时间范围（specs/11 R27）。
+ *
+ * **不再编造任何范围**：旧实现给 camels_us 写死 `1980-01-01~2014-12-31`，
+ * 但全量扫描证明 674 个流域里 84 个晚于 1980 开始、434 个末有效日早于 2014-12-31，
+ * 写死范围对几百个流域是假的。真实范围由 `deriveCoverage()` 在登记/状态时推导落库，
+ * 这里只负责把登记值原样读出来；没登记就是 null（调用方据此显示「未知」或补扫）。
+ *
  * @param {Record<string, unknown>} record
  * @returns {{timeUnits: string[]|null, timeRange: [string, string]|null}}
  */
 export function datasetTimeMetadata(record) {
-  const camelsUs = record.reader === 'camels_us' && record.layoutVerified === true
   const range = record.timeRange
   const units = Array.isArray(record.timeUnits) ? record.timeUnits.map(String) : []
   return {
-    timeUnits: units.length ? units : camelsUs ? ['1D'] : null,
+    timeUnits: units.length ? units : null,
     timeRange: Array.isArray(range) && range.length === 2 &&
       typeof range[0] === 'string' && range[0] && typeof range[1] === 'string' && range[1]
-      ? [range[0], range[1]] : camelsUs ? ['1980-01-01', '2014-12-31'] : null,
+      ? [range[0], range[1]] : null,
   }
 }

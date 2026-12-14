@@ -716,11 +716,15 @@ def catalog_object_ids(params):
     _require_object_ids_support(obj, reader, 'object_ids')
     ids = obj.read_object_ids()
     values = [str(item) for item in list(ids)]
-    return {
+    catalog = {
         'ids': values,
         'total': len(values),
         'idKind': _id_kind_for(reader),
-    }, []
+    }
+    if params.get('includeBasinGroups') is True and catalog['idKind'] == 'basin':
+        groups, _ = dataset_survey('dataset_basin_groups', {**params, 'basinIds': values})
+        catalog.update(groups)
+    return catalog, []
 
 
 #: 面积的两个常用写法。用户/文档会写 `area`，CAMELS 的属性表里叫 `area_gages2`，
@@ -1887,7 +1891,7 @@ def dataset_survey(op, params):
         _all_object_ids=_all_object_ids, _dataset_coverage=_dataset_coverage,
         _series_read_one=_series_read_one, _time_dim=_time_dim, _as_unit_map=_as_unit_map,
     )
-    checks = {'dataset_basin_map': module.basin_map, 'dataset_integrity': module.integrity,
+    checks = {'dataset_basin_map': module.basin_map, 'dataset_basin_groups': module.basin_groups, 'dataset_integrity': module.integrity,
               'dataset_usability': module.usability}
     return checks[op](params)
 

@@ -36,7 +36,8 @@ import {
   kindForReader,
 } from '../../../data/readers.js'
 import { probeDatasetRoot } from '../../../data/layout-probe.js'
-import { camelsChTimeRange, inspectCamelsCh } from '../../../data/camels-ch.js'
+import { inspectCamelsCh } from '../../../data/camels-ch.js'
+import { deriveCoverage, deriveVariables } from '../../../data/coverage.js'
 import { datasetTimeMetadata, suffixesFor } from '../../../data/layouts.js'
 import { lockDataset, managedDatasetSource, removeManagedDataset } from '../../../data/dataset-removal.js'
 import {
@@ -344,58 +345,48 @@ async function registerLocalAction(params, deps, downloadRoot = null) {
   }
   hints.push(...ready.hints)
 
-  // 登记时顺便扫一眼元信息（只读每个步长的第一个 CSV 首末行，代价很小）：
-  //   1. `timeRange` 是 DataSpec 第三形态物化时的默认时间窗——用户省略 input.timeRange
-  //      时若登记表里也没有，物化就只能报错（specs/12 §2.4）；
-  //   2. 早失败比晚失败好：列名与 units info 对不上会在这里就给出可行动的提示。
+  // 登记时主动推导**逐流域时间覆盖**与**可读变量**（specs/11 R27）：
+  //   1. `timeRange` 是包络 [min start, max end]（展示 + DataSpec 第三形态默认窗）；
+  //      `basinCoverage` 是每流域自己的 {start,end,source}（率定按流域取窗）；
+  //   2. 来源优先级：官方逐流域 metadata（CH sign_*）> 全量文件扫描（US/selfmade）；
+  //      永不写死年代，坏流域 coverage=null 不进包络。
   /** @type {[string, string]|null} */
   let scannedTimeRange = null
   /** @type {Record<string, string>|null} */
   let scannedVariables = null
+  /** @type {Record<string, any>|null} */
+  let scannedBasinCoverage = null
   /** @type {number|null} */
   let scannedBasinCount = ready.basinCount ?? null
-  if (publicAlias && ready.ready) {
-    const existing = previous.ok && previous.record.path === path && previous.record.reader === reader
-      ? previous.record : null
-    const time = datasetTimeMetadata({
-      reader, layoutVerified, timeRange: existing?.timeRange, timeUnits: existing?.timeUnits,
-    })
-    scannedTimeRange = time.timeRange
-    timeUnits = reader === 'camels_ch' ? ['1D'] : time.timeUnits
-    if (scannedTimeRange === null && reader === 'camels_ch' && ready.camelsCh) {
-      // CAMELS-CH 没有静态时间表：抽样读几个流域的观测 CSV 取交集（specs/12 §2.4）。
-      const span = await camelsChTimeRange(deps.io, ready.camelsCh.base, ready.camelsCh.ids)
-      if (span) {
-        scannedTimeRange = span.timeRange
-        if (span.uniform !== true) {
-          hints.push(
-            `不同流域的起止日期不一致：抽样 ${span.sampled} 个流域取交集 ${span.timeRange[0]}~${span.timeRange[1]}。`,
-          )
-        }
-      } else {
-        hints.push('没能读到 CAMELS-CH 的观测 CSV，数据集时间覆盖未知（读取时请显式给 timeRange）。')
+  if (ready.ready === true) {
+    const coverage = await deriveCoverage(deps.io, { reader, path, timeUnits })
+    scannedTimeRange = coverage.timeRange
+    scannedBasinCoverage = Object.keys(coverage.basinCoverage).length > 0 ? coverage.basinCoverage : null
+    hints.push(...coverage.hints)
+    if (publicAlias) {
+      // 公开数据集的时间步长是结构性事实（US/CH 都是日尺度），由来源描述符声明。
+      timeUnits = coverage.timeUnits ?? timeUnits
+      scannedVariables = await deriveVariables(deps.io, { reader, path, timeUnits })
+    } else {
+      const attributes = join(path, 'attributes', 'attributes.csv')
+      try {
+        const text = await deps.io.fs.readFile(attributes, 'utf8')
+        const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')
+        scannedBasinCount = Math.max(0, lines.length - 1)
+      } catch {
+        // 非 selfmade 家族可能没有 attributes.csv：不是登记失败的理由
       }
-    }
-  }
-  if (ready.ready === true && publicAlias !== true) {
-    const attributes = join(path, 'attributes', 'attributes.csv')
-    try {
-      const text = await deps.io.fs.readFile(attributes, 'utf8')
-      const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')
-      scannedBasinCount = Math.max(0, lines.length - 1)
-    } catch {
-      // 非 selfmade 家族可能没有 attributes.csv：不是登记失败的理由
-    }
-    const scanned = await scanTimeseries(deps.io, { path, timeUnits })
-    scannedTimeRange = scanned.timeRange
-    scannedVariables = scanned.variables
-    hints.push(...scanned.hints)
-    if (scanned.unsafeBasins.length > 0) {
-      hints.push(
-        `timeseries 里有 ${scanned.unsafeBasins.length} 个流域 id 含上游缓存正则不接受的字符` +
-          `（如 ${scanned.unsafeBasins.slice(0, 3).join(', ')}）：上游读这些流域会得到空数据集而不是报错，` +
-          '建议把文件名与 attributes.csv 里的 id 改成只用字母、数字和下划线。',
-      )
+      // 自制数据集的变量与不安全流域 id 仍由 scanTimeseries 给（读 units_info + 文件名）。
+      const scanned = await scanTimeseries(deps.io, { path, timeUnits })
+      scannedVariables = scanned.variables
+      hints.push(...scanned.hints)
+      if (scanned.unsafeBasins.length > 0) {
+        hints.push(
+          `timeseries 里有 ${scanned.unsafeBasins.length} 个流域 id 含上游缓存正则不接受的字符` +
+            `（如 ${scanned.unsafeBasins.slice(0, 3).join(', ')}）：上游读这些流域会得到空数据集而不是报错，` +
+            '建议把文件名与 attributes.csv 里的 id 改成只用字母、数字和下划线。',
+        )
+      }
     }
   }
 
@@ -464,6 +455,7 @@ async function registerLocalAction(params, deps, downloadRoot = null) {
     variables: scannedVariables,
     basinCount: scannedBasinCount,
     timeRange: scannedTimeRange,
+    basinCoverage: scannedBasinCoverage,
     license: null,
     resolvedFrom,
     resolvedHow: probe.how,
@@ -498,6 +490,10 @@ async function registerLocalAction(params, deps, downloadRoot = null) {
       basinCount: scannedBasinCount,
       timeRange: scannedTimeRange,
       variables: scannedVariables,
+      coverage: scannedBasinCoverage === null ? null : {
+        coveredBasins: Object.values(scannedBasinCoverage).filter((span) => span !== null).length,
+        unusableBasins: Object.values(scannedBasinCoverage).filter((span) => span === null).length,
+      },
       missing: ready.missing,
     },
     warnings,
@@ -1026,6 +1022,7 @@ async function listAction(params, deps) {
       ...((readiness.basinCount ?? (typeof item.basinCount === 'number' ? item.basinCount : null)) == null
         ? {} : { basinCount: readiness.basinCount ?? item.basinCount }),
       ...(time.timeRange == null ? {} : { timeRange: time.timeRange }),
+      ...(isPlainObject(item.variables) ? { variables: item.variables } : {}),
       ...(readiness.unverified ? { readinessUnverified: true } : {}),
       hints,
     })
@@ -1090,52 +1087,82 @@ async function statusAction(params, deps) {
   // 公开数据集的就绪预检不重新数流域（避免每次 status 都枚举），回退到登记时存下的流域数。
   let basinCount = readiness.basinCount ?? (typeof record.basinCount === 'number' ? record.basinCount : null)
   /** @type {[string, string]|null} */
-  let timeRange = publicAlias ? time.timeRange : null
+  let timeRange = time.timeRange
   /** @type {Record<string, string>|null} */
-  let variables = null
+  let variables = isPlainObject(record.variables) ? /** @type {Record<string, string>} */ (record.variables) : null
+  /** @type {Record<string, any>|null} */
+  let basinCoverage = isPlainObject(record.basinCoverage) ? /** @type {Record<string, any>} */ (record.basinCoverage) : null
 
-  // 老登记（或下载流程没扫到）的 CAMELS-CH 可能没有时间范围：这里补扫一次并写回登记表，
-  // 否则面板只能显示「未知」，率定向导也拿不到默认时间窗。
-  if (timeRange === null && reader === 'camels_ch' && readiness.camelsCh) {
-    const span = await camelsChTimeRange(deps.io, readiness.camelsCh.base, readiness.camelsCh.ids)
-    if (span) {
-      timeRange = span.timeRange
-      try {
-        await writeDatasetRecord(deps.io, deps.config.registryDir, {
-          ...record,
-          timeRange,
-          timeUnits: Array.isArray(record.timeUnits) && record.timeUnits.length ? record.timeUnits : ['1D'],
-        })
-        hints.push(`登记表里原本没有时间范围，已补扫为 ${timeRange[0]}~${timeRange[1]}（抽样 ${span.sampled} 个流域取交集）。`)
-      } catch (error) {
-        hints.push(`补扫到时间范围 ${timeRange[0]}~${timeRange[1]}，但写回登记表失败：${error instanceof Error ? error.message : String(error)}`)
+  // 老登记（或下载流程没扫到）可能没有覆盖/变量：补推导一次并写回登记表（R27：登记主动取信息，
+  // status 缺失/过期重推）。来源优先级官方 metadata > 全量扫描，永不写死年代。
+  // 覆盖与变量在同一次写回里落库——否则变量只出现在本次返回体、登记表永远是 null，
+  // 而 list/面板快照只读登记表，数据卡就拿不到变量（真机抓到的缺陷）。
+  let derivedUnits = null
+  let derivedSource = null
+  let derived = false
+  if (readiness.ready === true && (timeRange === null || basinCoverage === null)) {
+    const coverage = await deriveCoverage(deps.io, { reader, path, timeUnits: record.timeUnits })
+    timeRange = coverage.timeRange
+    basinCoverage = Object.keys(coverage.basinCoverage).length > 0 ? coverage.basinCoverage : null
+    hints.push(...coverage.hints)
+    derivedUnits = coverage.timeUnits
+      ?? (Array.isArray(record.timeUnits) && record.timeUnits.length ? record.timeUnits : null)
+    derivedSource = coverage.source
+    derived = true
+  }
+
+  if (readiness.ready === true) {
+    if (publicAlias) {
+      // 公开数据集的可读变量从真实来源取（CH 观测表头 / US 上游声明），只展示不判定能否率定。
+      if (variables === null) {
+        variables = await deriveVariables(deps.io, { reader, path, timeUnits: record.timeUnits })
+        if (variables !== null) derived = true
       }
+    } else {
+      const attributes = join(path, 'attributes', 'attributes.csv')
+      try {
+        const text = await deps.io.fs.readFile(attributes, 'utf8')
+        const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')
+        basinCount = Math.max(0, lines.length - 1)
+      } catch (error) {
+        hints.push(`attributes.csv 读取失败：${error instanceof Error ? error.message : String(error)}`)
+      }
+      const scanned = await scanTimeseries(deps.io, { path, timeUnits: record.timeUnits })
+      if (variables === null && scanned.variables !== null) derived = true
+      variables = scanned.variables
+      if (scanned.unsafeBasins.length > 0) {
+        hints.push(
+          `timeseries 里有 ${scanned.unsafeBasins.length} 个流域 id 含上游缓存正则不接受的字符` +
+            `（如 ${scanned.unsafeBasins.slice(0, 3).join(', ')}）：上游读这些流域会得到空数据集而不是报错，` +
+            '建议把文件名与 attributes.csv 里的 id 改成只用字母、数字和下划线。',
+        )
+      }
+      hints.push(...scanned.hints)
     }
   }
 
-  if (readiness.ready === true && publicAlias !== true) {
-    const attributes = join(path, 'attributes', 'attributes.csv')
+  // 新推导的覆盖/变量/步长一次性写回登记表（list/快照只读已落库值，不在每次轮询重扫几百个文件）。
+  if (derived) {
+    const nextUnits = derivedUnits
+      ?? (Array.isArray(record.timeUnits) && record.timeUnits.length ? record.timeUnits : null)
     try {
-      const text = await deps.io.fs.readFile(attributes, 'utf8')
-      const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '')
-      basinCount = Math.max(0, lines.length - 1)
+      await writeDatasetRecord(deps.io, deps.config.registryDir,
+        { ...record, timeRange, basinCoverage, variables, timeUnits: nextUnits })
+      if (timeRange !== null) {
+        hints.push(`已推导时间覆盖 ${timeRange[0]}~${timeRange[1]}`
+          + `（${derivedSource === 'official' ? '官方逐流域属性' : '全量文件扫描'}）与可读变量并写回登记表。`)
+      }
     } catch (error) {
-      hints.push(`attributes.csv 读取失败：${error instanceof Error ? error.message : String(error)}`)
+      hints.push(`推导出时间覆盖/变量，但写回登记表失败：${error instanceof Error ? error.message : String(error)}`)
     }
-    const scanned = await scanTimeseries(deps.io, { path, timeUnits: record.timeUnits })
-    timeRange = scanned.timeRange
-    variables = scanned.variables
-    if (scanned.unsafeBasins.length > 0) {
-      hints.push(
-        `timeseries 里有 ${scanned.unsafeBasins.length} 个流域 id 含上游缓存正则不接受的字符` +
-          `（如 ${scanned.unsafeBasins.slice(0, 3).join(', ')}）：上游读这些流域会得到空数据集而不是报错，` +
-          '建议把文件名与 attributes.csv 里的 id 改成只用字母、数字和下划线。',
-      )
-    }
-    if (timeRange === null && scanned.hints.length === 0) {
-      hints.push('timeseries 里没有可读的 CSV，时间范围未知。')
-    }
-    hints.push(...scanned.hints)
+  }
+
+  // 数据目录不在 / 不完整时不报陈旧的范围与变量：无法核实就如实给 null。
+  // 持久推导值仍留在登记表里，数据回来后再用（R27：status 不每次重扫，但也不拿过期值冒充现状）。
+  if (readiness.ready !== true) {
+    timeRange = null
+    variables = null
+    basinCoverage = null
   }
 
   const ready = readiness.ready
@@ -1150,6 +1177,10 @@ async function statusAction(params, deps) {
       variables,
       basinCount,
       timeRange,
+      coverage: basinCoverage === null ? null : {
+        coveredBasins: Object.values(basinCoverage).filter((span) => span !== null).length,
+        unusableBasins: Object.values(basinCoverage).filter((span) => span === null).length,
+      },
       ready,
       missing,
       license: typeof record.license === 'string' ? record.license : null,
