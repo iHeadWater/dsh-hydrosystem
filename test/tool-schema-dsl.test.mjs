@@ -111,6 +111,8 @@ const NON_TOOL_FILES = new Set([
   // 率定/模拟/评估三个工具的共享外壳与 schema 片段：不是工具本身，被三者共用
   'run-tool.js',
   'run-schemas.js',
+  // 模型图谱的离线指南/示例数据：不是工具本身，被 model-graph.js 共用
+  'graph-guide.js',
 ])
 
 /** 参与检查的工具文件（带包前缀，避免两个包同名文件互相掩盖）。 */
@@ -198,6 +200,7 @@ const DEFINITION_FACTORIES = [
   ['hydrodataset/catalog.js', 'createCatalogToolDefinition', { config: {}, io: {}, invoke: async () => ({}) }],
   ['hydrodataset/series.js', 'createSeriesToolDefinition', { config: {}, io: {}, artifacts: {}, invoke: async () => ({}) }],
   ['hydromodel/model.js', 'createModelToolDefinition', { config: {}, env: {}, paths: {} }],
+  ['hydromodel/model-graph.js', 'createModelGraphToolDefinition', { handle: async () => ({}) }],
   ['hydromodel/calibrate.js', 'createCalibrateToolDefinition', { config: {}, env: {}, paths: {} }],
   ['hydromodel/simulate.js', 'createSimulateToolDefinition', { config: {}, env: {}, paths: {} }],
   ['hydromodel/evaluate.js', 'createEvaluateToolDefinition', { config: {}, env: {}, paths: {} }],
