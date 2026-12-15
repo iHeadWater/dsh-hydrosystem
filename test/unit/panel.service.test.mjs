@@ -321,6 +321,9 @@ test('TC-18-33 revealArtifact：系统没有打开命令时报错但给路径，
 
 test('TC-18-01b snapshot：数据集带上来源 origin（下载 / 登记，老登记表按路径推断）', async () => {
   const registryDir = '/data/registry'
+  // 路径统一用 join 拼：登记表读写用的是 path.join，Windows 下会变成反斜杠；
+  // 这里若手写 `${registryDir}/datasets/...`，假 io 就永远查不到文件（只在 Windows 红）。
+  const registryDatasetsDir = join(registryDir, 'datasets')
   const records = [
     { id: 'camels_us', path: '/data/datasets/camels_us' },
     { id: 'camels_ch', path: '/home/u/Projects/data' },
@@ -329,7 +332,7 @@ test('TC-18-01b snapshot：数据集带上来源 origin（下载 / 登记，老�
   /** @type {Record<string, string>} */
   const files = {}
   for (const item of records) {
-    files[`${registryDir}/datasets/${item.id}.json`] = JSON.stringify({
+    files[join(registryDatasetsDir, `${item.id}.json`)] = JSON.stringify({
       schemaVersion: 1,
       id: item.id,
       kind: 'selfmade',
@@ -339,13 +342,13 @@ test('TC-18-01b snapshot：数据集带上来源 origin（下载 / 登记，老�
       ...(item.origin ? { origin: item.origin } : {}),
     })
   }
-  const base = fakeIo({ [`${registryDir}/datasets`]: { dirs: records.map((item) => `${item.id}.json`) } })
+  const base = fakeIo({ [registryDatasetsDir]: { dirs: records.map((item) => `${item.id}.json`) } })
   const io = {
     ...base,
     fs: {
       ...base.fs,
       async exists(path) {
-        return Object.prototype.hasOwnProperty.call(files, path) || path === `${registryDir}/datasets`
+        return Object.prototype.hasOwnProperty.call(files, path) || path === registryDatasetsDir
       },
       async readFile(path) {
         if (Object.prototype.hasOwnProperty.call(files, path)) return files[path]
