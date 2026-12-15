@@ -15,7 +15,7 @@ import {
   DATASET_CONCURRENCY,
   handleDatasetAction,
 } from '../../src/packages/hydrodataset/tools/dataset.logic.js'
-import { datasetRecordPath, readDatasetRecord } from '../../src/data/registry.js'
+import { datasetOrigin, datasetRecordPath, readDatasetRecord } from '../../src/data/registry.js'
 import { createFakeIo, writeCount } from '../support/fake-io.mjs'
 
 const DATASETS_DIR = resolve('/home/u', 'hydrosystem', 'dataset')
@@ -1083,5 +1083,51 @@ describe('公开数据集：不重复枚举、不触网（TC-11-39b / TC-11-38b�
     assert.equal(calls, 0)
     assert.equal(result.registered.layoutVerified, true)
     assert.equal(result.registered.basinCount, null)
+  })
+})
+
+describe('数据集来源 origin：下载 vs 登记（TC-11-46…49）', () => {
+  it('TC-11-46 登记外部已有目录 → origin=registered', async () => {
+    const io = selfmadeIo()
+    const result = await run(io, {
+      action: 'register_local',
+      id: 'my-basins',
+      reader: 'selfmade',
+      path: join(DATASETS_DIR, 'my-basins'),
+      timeUnit: '1D',
+    })
+    assert.equal(result.registered.origin, 'registered')
+    const record = await readDatasetRecord(io, REGISTRY_DIR, 'my-basins')
+    assert.equal(record.ok, true)
+    assert.equal(record.record.origin, 'registered')
+  })
+
+  it('TC-11-47 下载到插件数据目录 → origin=download', async () => {
+    const io = createFakeIo({ dirs: [DATASETS_DIR, REGISTRY_DIR] })
+    const result = await run(io, { action: 'download', dataset: 'caravan', confirm: true }, {
+      invoke: async () => ({ data: { bytes: 1234, files: 7, basinCount: 12, timeRange: ['1980-01-01', '2020-12-31'] } }),
+    })
+    assert.equal(result.registered.origin, 'download')
+    const record = await readDatasetRecord(io, REGISTRY_DIR, 'caravan')
+    assert.equal(record.ok, true)
+    assert.equal(record.record.origin, 'download')
+  })
+
+  it('TC-11-48 老登记表没有 origin → 读出来补 null，按路径推断来源', async () => {
+    const io = createFakeIo({ dirs: [REGISTRY_DIR], json: {
+      [datasetRecordPath(REGISTRY_DIR, 'legacy')]: {
+        schemaVersion: 1, id: 'legacy', kind: 'selfmade', reader: 'selfmade',
+        path: join(DATASETS_DIR, 'legacy'), timeUnits: ['1D'],
+      },
+    } })
+    const record = await readDatasetRecord(io, REGISTRY_DIR, 'legacy')
+    assert.equal(record.ok, true)
+    assert.equal(record.record.origin, null)
+    assert.equal(datasetOrigin(record.record, DATASETS_DIR), 'download')
+    assert.equal(datasetOrigin({ ...record.record, path: '/home/u/Projects/data' }, DATASETS_DIR), 'registered')
+    assert.equal(datasetOrigin({ ...record.record, path: DATASETS_DIR }, DATASETS_DIR), 'registered',
+      'path 恰好等于数据根时不算「下载进来的」')
+    assert.equal(datasetOrigin({ ...record.record, origin: 'registered' }, DATASETS_DIR), 'registered',
+      '显式 origin 优先于路径推断')
   })
 })

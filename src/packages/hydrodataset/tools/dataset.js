@@ -143,6 +143,7 @@ function registeredSummarySchema() {
       id: { type: 'string', required: true, description: '数据集 id。' },
       kind: { type: 'string', required: true, description: `数据集类别：${DATASET_KINDS.join(' / ')}。` },
       reader: { type: 'string', required: true, description: '使用的 reader 别名（构造上游 reader 类用）。' },
+      origin: { type: 'string', enum: ['download', 'registered'], required: true, description: '数据来源：download（下载进插件数据目录）或 registered（登记别处已有目录）。' },
       path: { type: 'string', required: true, description: '数据目录绝对路径（只记录，未复制）。' },
       timeUnits: { ...nullableStringArray(), required: true, description: '时间步长列表；不需要步长的 reader 为 null。' },
       resolvedFrom: { ...nullableString(), required: true, description: '你给的原始路径；插件自动调整过数据根时才非 null。' },

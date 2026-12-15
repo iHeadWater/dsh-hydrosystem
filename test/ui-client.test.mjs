@@ -667,9 +667,9 @@ test('TC-17-17b R27 数据卡：时段点号格式进指标行，路径下如实
   // 源码：指标行含 fieldRange（第 4 项），详情 meta 在路径下渲染变量行。
   const { module } = loadClient()
   const css = module.__test.css()
-  assert.ok(css.includes('.hyd-data-metrics{display:grid;grid-template-columns:1fr 1fr 1fr 1.8fr'), '指标行前三格等宽、日期格稍宽（方案 B，均匀平铺且日期正常字号）')
-  assert.ok(css.includes('.hyd-metric-range b{white-space:nowrap'), '时间覆盖整段日期强制不换行（不从中间断成两行）')
-  assert.ok(css.includes('display:grid;gap:3px;text-align:center;}'), '每个指标格标签相对数值水平居中（用户要求每格居中）')
+  assert.ok(css.includes('.hyd-data-metrics{display:grid;grid-template-columns:1fr 1fr 1fr 1.8fr;gap:8px;}'), '指标行前三格等宽、日期格稍宽（方案 B，均匀平铺且日期正常字号）')
+  assert.ok(css.includes('.hyd-metric-range b{font-size:14px;white-space:nowrap'), '时间覆盖整段日期强制不换行（不从中间断成两行）')
+  assert.ok(css.includes('border:1px solid var(--hyd-line);padding:11px 9px 12px;border-radius:10px;display:grid;gap:4px;text-align:center;}'), '每个指标格标签相对数值水平居中（用户要求每格居中）')
   assert.ok(SOURCE.includes("className: item[0] === t('fieldRange') ? 'hyd-metric-range'"), '时段格打上 hyd-metric-range 类')
   assert.ok(css.includes('.hyd-varlist{') && css.includes('.hyd-vartag{'), '变量行样式齐全')
   assert.ok(SOURCE.includes("[t('fieldRange'), current.rangeDot]"), '时段进指标行（点号格式）')
@@ -1412,7 +1412,7 @@ test('TC-17-30d 数据状态列表与详情对齐：就绪=绿色「就绪」，
   assert.ok(css.includes('.hyd-tag.flag.ok{background:color-mix(in srgb,var(--hyd-ok) 15%,transparent);color:var(--hyd-ok);}'), '列表就绪标签是绿色')
   assert.ok(css.includes('.hyd-tag.flag.warn{'), '未就绪标签有警示底色')
   // 状态列表头与标签同列居中，「就绪」正对「状态」。
-  assert.ok(css.includes('.hyd-data-table .hyd-table th:nth-child(2),.hyd-data-table .hyd-table td:nth-child(2){text-align:center;}'), '状态列表头与单元格都居中')
+  assert.ok(css.includes('.hyd-data-table .hyd-table td:nth-child(3){text-align:center;}'), '状态列（第 3 列）表头与单元格都居中')
 })
 
 test('TC-17-30 核查区标题不换行、异常要说到「哪一列、什么问题」、卡片时间覆盖有回退', () => {
@@ -2388,3 +2388,64 @@ test('模型解析页在英文模式下使用英文界面文案（U4 硬编码�
   assert.doesNotMatch(text, /模型解析|方程待补全|还没有完整的模型方程|为什么需要补全？|查看解析记录|源码入口与依赖|交给 DSH Agent 解析/,
     '这些界面文案不应再残留中文（后端诊断原文除外）');
 });
+
+test('TC-17-30e 数据页：来源列（下载/登记）、编号前缀与四属性放大', () => {
+  const { module } = loadClient()
+  const api = module.__test
+  const zh = api.strings.zh
+  const en = api.strings.en
+  assert.equal(zh.colOrigin, '来源')
+  assert.equal(zh.originDownload, '下载')
+  assert.equal(zh.originRegistered, '登记')
+  assert.equal(zh.datasetId, '编号')
+  assert.equal(en.colOrigin, 'Source')
+  assert.equal(en.originDownload, 'Downloaded')
+  assert.equal(en.originRegistered, 'Registered')
+  assert.equal(en.datasetId, 'ID')
+  // origin 透传到适配后的数据卡；没带的（旧数据 / 静态演示）保持 null，不硬猜。
+  assert.equal(api.adaptDataset({ id: 'a', origin: 'download' }).origin, 'download')
+  assert.equal(api.adaptDataset({ id: 'a', origin: 'registered' }).origin, 'registered')
+  assert.equal(api.adaptDataset({ id: 'a' }).origin, null)
+  const css = api.css()
+  // 表头四列：名称 / 来源 / 状态 / 流域地图；第 2/3/4 列不换行，来源列与状态列同列居中。
+  assert.ok(css.includes('.hyd-data-table .hyd-table th:nth-child(2),.hyd-data-table .hyd-table th:nth-child(3),.hyd-data-table .hyd-table th:nth-child(4){white-space:nowrap;width:1%;}'), '来源/状态/地图三列表头不换行')
+  assert.ok(css.includes('.hyd-data-table .hyd-table th:nth-child(2),.hyd-data-table .hyd-table th:nth-child(3),.hyd-data-table .hyd-table td:nth-child(2),.hyd-data-table .hyd-table td:nth-child(3){text-align:center;}'), '来源列与状态列居中')
+  assert.ok(css.includes('.hyd-data-origin{display:inline-block;'), '来源标签样式')
+  assert.ok(css.includes('.hyd-data-origin.download{'), '下载来源标签样式')
+  assert.ok(css.includes('.hyd-data-origin.registered{'), '登记来源标签样式')
+  // 四属性：标签 12px/600、数值 18px/700，卡片带边框；时间覆盖 14px 仍不换行。
+  assert.ok(css.includes('.hyd-data-metrics{display:grid;grid-template-columns:1fr 1fr 1fr 1.8fr;gap:8px;}'), '四属性格子间距加大')
+  assert.ok(css.includes('.hyd-data-metrics span{display:block;font-size:12px;font-weight:600;'), '属性标签加大加粗')
+  assert.ok(css.includes('.hyd-data-metrics b{font-size:18px;font-weight:700;'), '属性数值放大到 18px')
+  assert.ok(css.includes('.hyd-metric-range b{font-size:14px;white-space:nowrap'), '时间覆盖 14px 且整段不换行')
+  assert.ok(css.includes('@container (max-width:520px){.hyd-data-metrics{grid-template-columns:repeat(3,minmax(0,1fr));}'), '断点放宽到 520px，放大的字在窄容器里不挤')
+  // 源码：表头、来源标签、地图展开行跨四列、详情头编号前缀。
+  assert.ok(SOURCE.includes("h('th', { scope: 'col' }, t('colOrigin'))"), '表头出现「来源」列')
+  assert.ok(SOURCE.includes("className: 'hyd-data-origin ' + item.origin"), '行内渲染来源标签')
+  assert.ok(SOURCE.includes('colSpan: 4'), '地图展开行跨四列')
+  assert.ok(SOURCE.includes("t('datasetId') + ' '"), '详情头编号带「编号」前缀')
+})
+
+test('TC-17-30f 数据页渲染：来源列出现「下载 / 登记」，详情头显示「编号 camels_us」', () => {
+  const { module, localStorage } = loadClient()
+  const api = module.__test
+  // 模拟用户给 camels_us 起过本机显示名（只存 localStorage），这样显示名 ≠ 内部 id。
+  localStorage.setItem('hydrosystem.displayNames', JSON.stringify({ camels_us: 'CAMELS 美国' }))
+  const [base] = api.demo.datasets
+  const download = { ...base, id: 'camels_us', name: 'camels_us', origin: 'download' }
+  const registered = { ...base, id: 'my_basins', name: 'my_basins', kind: 'selfmade', origin: 'registered' }
+  const nodes = collect(api.DataTab({ t: api.t, datasets: [download, registered], snapshot: {
+    paths: { datasetsDir: '/test/dataset' }, dataLayer: {}, dataActionsVersion: 1,
+  } }))
+  const table = nodes.find((node) => node.props.className === 'hyd-table')
+  const headers = collect(table).filter((node) => node.type === 'th').map((node) => textOf(node).trim())
+  assert.deepEqual(headers, ['名称', '来源', '状态', '流域地图'], '来源列插在名称与状态中间')
+  const origins = collect(table).filter((node) => typeof node.props.className === 'string' && node.props.className.startsWith('hyd-data-origin'))
+  assert.deepEqual(origins.map((node) => [node.props.className, textOf(node).trim()]), [
+    ['hyd-data-origin download', '下载'],
+    ['hyd-data-origin registered', '登记'],
+  ])
+  const text = textOf(nodes)
+  assert.match(text, /编号\s*camels_us/, '显示名与 id 不同时，详情头带「编号 camels_us」')
+  assert.doesNotMatch(text, /编号\s*my_basins/, '显示名等于 id 时不重复显示编号')
+})

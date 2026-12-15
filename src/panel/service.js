@@ -19,6 +19,7 @@ import { ERROR_CODES, HydroToolError } from '../bridge/errors.js'
 import { createDatasetResolver } from '../data/series-resolver.js'
 import {
   DATASET_ID_PATTERN,
+  datasetOrigin,
   listDatasetRecords,
   readDatasetRecord,
 } from '../data/registry.js'
@@ -182,6 +183,8 @@ export function createPanelService(input) {
         ...item,
         directoryBytes: await safe(() => datasetAudits.sizeFor(record), null),
         basinCount: item.basinCount ?? (typeof record.basinCount === 'number' ? record.basinCount : null),
+        // 来源（下载 / 登记）：给用户看这个数据集是怎么来的，与工具层返回体无关。
+        origin: datasetOrigin(record, config.datasetsDir),
         calibrationRequiresPetDataset: calibrationRequiresPetDataset(item.reader),
         canDeleteSource: records?.skippedCorrupt === 0 &&
           (await managedDatasetSource({ config, io }, record, records.items)) !== null,

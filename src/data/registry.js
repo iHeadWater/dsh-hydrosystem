@@ -16,7 +16,7 @@
  * @module dsh-hydrosystem/data/registry
  */
 
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { inspectCamelsCh } from './camels-ch.js'
 import { downloadability } from './public-sources.js'
 import { datasetTimeMetadata } from './layouts.js'
@@ -65,6 +65,26 @@ export function invalidDatasetIdReason(id) {
 }
 
 /**
+ * 数据集来源：`download`（下载进插件数据目录）或 `registered`（登记别处已有目录）。
+ *
+ * 新登记表直接带 `origin`；更早写下的登记表没有这个字段，此时按路径是否落在
+ * `datasetsDir` 内推断——下载的目标永远是 `<datasetsDir>/<id>`，落在别处就是用户
+ * 自己登记的外部目录。显式值优先于推断，避免用户移动目录后来源被改写。
+ *
+ * @param {Record<string, unknown>|null|undefined} record
+ * @param {string} datasetsDir
+ * @returns {'download'|'registered'}
+ */
+export function datasetOrigin(record, datasetsDir) {
+  if (record?.origin === 'download' || record?.origin === 'registered') return record.origin
+  const path = typeof record?.path === 'string' ? record.path : ''
+  if (path === '' || typeof datasetsDir !== 'string' || datasetsDir === '') return 'registered'
+  const rel = relative(resolve(datasetsDir), resolve(path))
+  if (rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return 'download'
+  return 'registered'
+}
+
+/**
  * 登记表记录的字段白名单（写盘时按此顺序序列化，便于 diff 与人工阅读）。
  * @type {readonly string[]}
  */
@@ -74,6 +94,8 @@ export const RECORD_FIELDS = Object.freeze([
   'kind',
   'reader',
   'path',
+  // 来源：download＝下载进插件数据目录；registered＝登记别处已有目录（用户自备）。
+  'origin',
   'timeUnits',
   'variables',
   'basinCount',
@@ -108,6 +130,7 @@ function normalizeRecord(input) {
   record.timeRange = time.timeRange
   record.basinCoverage ??= null
   record.license ??= null
+  record.origin = record.origin === 'download' || record.origin === 'registered' ? record.origin : null
   record.resolvedFrom ??= null
   record.resolvedHow ??= null
   record.layoutVerified ??= null

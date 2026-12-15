@@ -68,9 +68,12 @@
       kindOther: '其余数据',
       colDataset: '数据集',
       colKind: '类型',
+      colOrigin: '来源',
       colBasins: '流域',
       colRange: '时间覆盖',
       colStatus: '状态',
+      originDownload: '下载',
+      originRegistered: '登记',
       statusReady: '就绪',
       statusIncomplete: '未就绪',
       statusDataUnverified: '待验证',
@@ -378,6 +381,7 @@
       sizeUnknownProbe: '以发布页为准',
       renameHint: '点名字可改显示名，只影响这里，不动真实文件夹。',
       colName: '名称',
+      datasetId: '编号',
       browseTitle: '选择文件夹',
       browseHome: '主目录',
       browseLoading: '正在列目录…',
@@ -469,9 +473,12 @@
       kindOther: 'Other data',
       colDataset: 'Dataset',
       colKind: 'Kind',
+      colOrigin: 'Source',
       colBasins: 'Basins',
       colRange: 'Coverage',
       colStatus: 'Status',
+      originDownload: 'Downloaded',
+      originRegistered: 'Registered',
       statusReady: 'Ready',
       statusIncomplete: 'Not ready',
       statusDataUnverified: 'Unverified',
@@ -779,6 +786,7 @@
       sizeUnknownProbe: 'see release page',
       renameHint: 'Click a name to rename it for display only — the folder on disk is untouched.',
       colName: 'Name',
+      datasetId: 'ID',
       browseTitle: 'Pick a folder',
       browseHome: 'Home',
       browseLoading: 'Listing…',
@@ -1887,6 +1895,7 @@
       name: 'CAMELS 美国',
       kind: 'public',
       reader: 'camels_us',
+      origin: 'download',
       dataType: null,
       path: '~/.dsh/hydrosystem/dataset/camels_us',
       basins: 671,
@@ -1932,6 +1941,7 @@
       kind: 'selfmade',
       dataType: 'selfmade',
       reader: 'selfmade',
+      origin: 'registered',
       path: '~/.dsh/hydrosystem/dataset/accept-selfmade',
       basins: 2,
       range: '2005-01-01 ~ 2014-12-31',
@@ -1948,6 +1958,7 @@
       kind: 'selfmade',
       dataType: 'selfmade',
       reader: 'selfmade',
+      origin: 'registered',
       path: '~/.dsh/hydrosystem/dataset/accept-broken',
       basins: 2,
       range: '—',
@@ -1964,6 +1975,7 @@
       kind: 'other',
       dataType: 'station',
       reader: 'station',
+      origin: 'registered',
       path: '~/.dsh/hydrosystem/dataset/station-demo',
       basins: 3,
       range: '2016-01-01 ~ 2020-12-31',
@@ -2422,6 +2434,13 @@ function publicAliasOf(value) {
 
   function kindLabel(t, kind) {
     return t(KIND_KEY[kind] || 'kindOther');
+  }
+
+  // 数据集来源：下载进来的（插件数据目录）还是用户登记的外部目录，只给界面看。
+  var ORIGIN_KEY = { download: 'originDownload', registered: 'originRegistered' };
+
+  function originLabel(t, origin) {
+    return t(ORIGIN_KEY[origin] || 'originRegistered');
   }
 
   var DEMO_CALIBRATIONS = [
@@ -3322,24 +3341,33 @@ function modelTimeLabel(item, t) {
       '.hyd-data-list{container-type:inline-size;min-width:0;display:grid;gap:12px;}' +
       '.hyd-tbl.hyd-data-table{overflow-x:auto;}.hyd-data-table .hyd-table th{font-size:11px;font-weight:600;letter-spacing:.02em;}' +
       '.hyd-data-table .hyd-table td{font-size:12px;padding-block:9px;color:var(--hyd-fg2);}' +
-      '.hyd-data-table .hyd-table th:nth-child(2),.hyd-data-table .hyd-table th:nth-child(3){white-space:nowrap;width:1%;}' +
-      // 状态列：表头与标签都居中，「就绪」正对「状态」，上下对称。
-      '.hyd-data-table .hyd-table th:nth-child(2),.hyd-data-table .hyd-table td:nth-child(2){text-align:center;}' +
-      '.hyd-data-table .hyd-table td:nth-child(2) .hyd-tag{vertical-align:middle;}' +
+      '.hyd-data-table .hyd-table th:nth-child(2),.hyd-data-table .hyd-table th:nth-child(3),.hyd-data-table .hyd-table th:nth-child(4){white-space:nowrap;width:1%;}' +
+      // 来源列与状态列：表头与内容都居中，一列一个短标签，上下对称。
+      '.hyd-data-table .hyd-table th:nth-child(2),.hyd-data-table .hyd-table th:nth-child(3),.hyd-data-table .hyd-table td:nth-child(2),.hyd-data-table .hyd-table td:nth-child(3){text-align:center;}' +
+      '.hyd-data-table .hyd-table td:nth-child(2) .hyd-data-origin,.hyd-data-table .hyd-table td:nth-child(3) .hyd-tag{vertical-align:middle;}' +
+      // 来源标签：下载=水蓝、登记=中性；短词不换行，一眼看出数据集是「哪来的」。
+      '.hyd-data-origin{display:inline-block;font-size:10.5px;font-weight:600;line-height:1.5;padding:1px 7px;border-radius:999px;border:1px solid transparent;white-space:nowrap;}' +
+      '.hyd-data-origin.download{color:var(--hyd-water);background:color-mix(in srgb,var(--hyd-water) 12%,transparent);border-color:color-mix(in srgb,var(--hyd-water) 35%,transparent);}' +
+      '.hyd-data-origin.registered{color:var(--hyd-fg2);background:var(--hyd-sunken);border-color:var(--hyd-line);}' +
+      '.hyd-dataset-id{white-space:nowrap;}' +
       '.hyd-data-table .hyd-name{font-weight:650;color:var(--hyd-fg);overflow-wrap:anywhere;white-space:normal;}' +
       '.hyd-data-row-name{display:flex;align-items:center;gap:4px;}.hyd-data-row-meta{font-size:11px;color:var(--hyd-mut);display:block;white-space:normal;}' +
       '.hyd-btn.hyd-data-rename{border-color:transparent;padding:0 4px;min-height:22px;flex-shrink:0;color:var(--hyd-mut);}' +
       '.hyd-data-detail{padding:clamp(13px,2vw,22px);display:grid;gap:16px;min-width:0;container-type:inline-size;}' +
       '.hyd-data-detail-head{display:flex;align-items:start;justify-content:space-between;gap:8px;}' +
       '.hyd-data-detail-head h2{overflow-wrap:anywhere;}' +
-      '.hyd-data-metrics{display:grid;grid-template-columns:1fr 1fr 1fr 1.8fr;gap:6px;}' +
-      '.hyd-data-metrics>div{min-width:0;background:var(--hyd-sunken);padding:8px;border-radius:7px;display:grid;gap:3px;text-align:center;}' +
-      '.hyd-data-metrics span,.hyd-audit-pages{font-size:11px;color:var(--hyd-mut);}.hyd-data-metrics b{font-size:12px;overflow-wrap:anywhere;}' +
+      // 四属性是数据卡最该一眼看清的数字：加边框、加内距、标签 12px/600、数值 18px/700，
+// 比周围正文大一档；日期格保持整段不换行。
+      '.hyd-data-metrics{display:grid;grid-template-columns:1fr 1fr 1fr 1.8fr;gap:8px;}' +
+      '.hyd-data-metrics>div{min-width:0;background:var(--hyd-sunken);border:1px solid var(--hyd-line);padding:11px 9px 12px;border-radius:10px;display:grid;gap:4px;text-align:center;}' +
+      '.hyd-data-metrics span{display:block;font-size:12px;font-weight:600;line-height:1.35;color:var(--hyd-fg2);letter-spacing:.01em;}' +
+      '.hyd-audit-pages{font-size:11px;color:var(--hyd-mut);}' +
+      '.hyd-data-metrics b{font-size:18px;font-weight:700;line-height:1.25;color:var(--hyd-fg);font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}' +
       // 时间覆盖是一整段日期（1981.10.01~2020.09.30），不能从中间断行：前三格等宽，
-      // 日期格稍宽（1.8 倍）以容纳整段日期保持正常字号，值强制不换行（用户选定方案 B）。
+      // 日期格稍宽（1.8 倍）以容纳整段日期，值强制不换行（用户选定方案 B）。
       '.hyd-data-metrics>div.hyd-metric-range{min-width:max-content;}' +
-      '.hyd-metric-range b{white-space:nowrap;overflow-wrap:normal;}' +
-      '@container (max-width:470px){.hyd-data-metrics{grid-template-columns:repeat(3,minmax(0,1fr));}.hyd-data-metrics>div.hyd-metric-range{grid-column:1/-1;min-width:0;}}' +
+      '.hyd-metric-range b{font-size:14px;white-space:nowrap;overflow-wrap:normal;}' +
+      '@container (max-width:520px){.hyd-data-metrics{grid-template-columns:repeat(3,minmax(0,1fr));}.hyd-data-metrics>div.hyd-metric-range{grid-column:1/-1;min-width:0;}}' +
       '.hyd-data-metadata{border-top:1px solid var(--hyd-line);padding-top:10px;}.hyd-data-metadata summary{cursor:pointer;color:var(--hyd-fg2);font-weight:600;}' +
       '.hyd-data-meta{display:grid;gap:9px;padding-top:10px;overflow-wrap:anywhere;}' +
       '.hyd-varlist{display:flex;flex-wrap:wrap;gap:5px;}' +
@@ -6003,7 +6031,8 @@ function modelTimeLabel(item, t) {
               h(
                 'tr',
                 null,
-                h('th', null, t('colName')),
+                h('th', { scope: 'col' }, t('colName')),
+                h('th', { scope: 'col' }, t('colOrigin')),
                 h('th', { scope: 'col' }, t('colStatus')),
                 h('th', { scope: 'col' }, t('dataMap')),
               ),
@@ -6063,6 +6092,13 @@ function modelTimeLabel(item, t) {
                   h(
                     'td',
                     null,
+                    item.origin
+                      ? h('span', { className: 'hyd-data-origin ' + item.origin }, originLabel(t, item.origin))
+                      : h('span', { className: 'hyd-note dim' }, '—'),
+                  ),
+                  h(
+                    'td',
+                    null,
                     h('span', { className: 'hyd-tag flag ' + (item.ready ? 'ok' : 'warn') }, datasetStatus(item)),
                   ),
                   h('td', null, h('button', {
@@ -6075,7 +6111,7 @@ function modelTimeLabel(item, t) {
                     },
                   }, t('dataMap'))),
                 ), mapOpen ? h('tr', { className: 'hyd-data-map-row' },
-                  h('td', { colSpan: 3 }, h(DatasetMap, {
+                  h('td', { colSpan: 4 }, h(DatasetMap, {
                     dataset: item, t: t, handoff: props.handoff,
                   })),
                 ) : null);
@@ -6112,7 +6148,8 @@ function modelTimeLabel(item, t) {
             h('div', { className: 'hyd-model-identity' }, h('h2', null, displayNameOf(current)),
               h('div', { className: 'hyd-model-facts' },
                 h('span', { className: 'hyd-tag flag plain' }, kindLabel(t, current.kind)),
-                current.id !== displayNameOf(current) ? h('span', { className: 'hyd-note hyd-mono' }, current.id) : null,
+                current.id !== displayNameOf(current) ? h('span', { className: 'hyd-note hyd-dataset-id' },
+                  t('datasetId') + ' ', h('span', { className: 'hyd-mono' }, current.id)) : null,
               )),
           ),
           h('div', { className: 'hyd-data-metrics' },
@@ -11678,6 +11715,8 @@ function classLabel(t, value) {
           name: String((item && item.id) || ''),
           kind: String((item && item.kind) || 'other'),
           reader: String((item && item.reader) || ''),
+          // 来源（下载 / 登记）由面板快照给出；旧快照没有这个字段就留空，不替用户猜。
+          origin: item && (item.origin === 'download' || item.origin === 'registered') ? item.origin : null,
           dataType: null,
           bytes: item && item.directoryBytes,
           path: String((item && item.path) || ''),

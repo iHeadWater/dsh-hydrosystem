@@ -451,6 +451,8 @@ async function registerLocalAction(params, deps, downloadRoot = null) {
     kind: kindForReader(reader),
     reader,
     path,
+    // 用户登记的目录不位于插件数据目录内（downloadRoot 为 null）；下载完成的登记才带 downloadRoot。
+    origin: downloadRoot === null ? 'registered' : 'download',
     timeUnits,
     variables: scannedVariables,
     basinCount: scannedBasinCount,
@@ -482,6 +484,7 @@ async function registerLocalAction(params, deps, downloadRoot = null) {
       kind: record.kind,
       reader,
       path,
+      origin: record.origin,
       timeUnits,
       ready: ready.ready,
       resolvedFrom,

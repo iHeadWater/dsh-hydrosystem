@@ -318,3 +318,54 @@ test('TC-18-33 revealArtifact：系统没有打开命令时报错但给路径，
     (error) => error.code === 'INTERNAL' && String(error.details.path) === '/data/artifacts/x',
   )
 })
+
+test('TC-18-01b snapshot：数据集带上来源 origin（下载 / 登记，老登记表按路径推断）', async () => {
+  const registryDir = '/data/registry'
+  const records = [
+    { id: 'camels_us', path: '/data/datasets/camels_us' },
+    { id: 'camels_ch', path: '/home/u/Projects/data' },
+    { id: 'mine', path: '/data/datasets/mine', origin: 'registered' },
+  ]
+  /** @type {Record<string, string>} */
+  const files = {}
+  for (const item of records) {
+    files[`${registryDir}/datasets/${item.id}.json`] = JSON.stringify({
+      schemaVersion: 1,
+      id: item.id,
+      kind: 'selfmade',
+      reader: 'selfmade',
+      path: item.path,
+      timeUnits: ['1D'],
+      ...(item.origin ? { origin: item.origin } : {}),
+    })
+  }
+  const base = fakeIo({ [`${registryDir}/datasets`]: { dirs: records.map((item) => `${item.id}.json`) } })
+  const io = {
+    ...base,
+    fs: {
+      ...base.fs,
+      async exists(path) {
+        return Object.prototype.hasOwnProperty.call(files, path) || path === `${registryDir}/datasets`
+      },
+      async readFile(path) {
+        if (Object.prototype.hasOwnProperty.call(files, path)) return files[path]
+        throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' })
+      },
+    },
+  }
+  const service = createPanelService({
+    config: baseConfig,
+    io,
+    env: { status: async () => ({ ready: true, env: {}, hydroutils: {} }) },
+    data: { collect: async () => ({ ready: true }) },
+    artifacts: { list: async () => ({ items: [], total: 0 }) },
+    invoke: async () => ({ data: {} }),
+  })
+  const snapshot = await service.snapshot()
+  const byId = Object.fromEntries(snapshot.datasets.map((item) => [item.id, item]))
+  assert.deepEqual(snapshot.datasets.map((item) => item.id).sort(), ['camels_ch', 'camels_us', 'mine'])
+  assert.equal(byId.camels_us.origin, 'download', '路径在数据集目录内 → 下载')
+  assert.equal(byId.camels_ch.origin, 'registered', '路径在别处 → 登记')
+  assert.equal(byId.mine.origin, 'registered', '显式 origin 优先于路径推断')
+  service.dispose()
+})
