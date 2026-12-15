@@ -834,6 +834,8 @@
     modelListTitle: '模型列表',
     modelImported: '已接入',
     modelImport: '接入模型',
+    modelDev: '开发中',
+    modelDevHint: '模型解析与接入模型正在开发中，行为与结果可能变化。',
     modelImportFiles: '选择模型文件',
     modelImportDrop: '拖入模型文件',
     modelImportFormat: '带 HYDROSYSTEM_MODEL 声明的 .py，或同时选择 model.py 和 model.yaml。也可导入含 Python 与 YAML 代码块的 .md / .txt。共 ≤ 2 MiB。',
@@ -1052,6 +1054,8 @@
     modelListTitle: 'Model list',
     modelImported: 'Imported',
     modelImport: 'Add model',
+    modelDev: 'In development',
+    modelDevHint: 'Model parsing and onboarding are in development; behavior and results may change.',
     modelImportFiles: 'Choose model files',
     modelImportDrop: 'Drop model files here',
     modelImportFormat: 'Choose a .py file with HYDROSYSTEM_MODEL, model.py + model.yaml, or a document with Python and YAML blocks. Up to 2 MiB.',
@@ -2561,6 +2565,7 @@ function modelTimeLabel(item) {
       'display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;}' +
       '.hyd-model-list-head{margin:0 0 10px;min-height:37px;}' +
       '.hyd-model-list-head h2{margin:0;font-size:19px;font-weight:700;line-height:1.25;}' +
+      '.hyd-model-list-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
       '.hyd-model-pane .hyd-btn.hyd-mini{min-height:32px;box-sizing:border-box;}' +
       '.hyd-model-pane :is(button,summary):focus-visible{outline:2px solid var(--hyd-water);outline-offset:2px;}' +
       '.hyd-model-list button.hyd-card{width:100%;padding:10px 13px;text-align:left;font:inherit;color:var(--hyd-fg);' +
@@ -9393,7 +9398,7 @@ function modelTimeLabel(item) {
         return h('section', { className: 'hyd-model-section hyd-graph' + (wide ? ' is-wide' : ''),
           onKeyDown: e => { if (e.key === 'Escape') setWide(false); } },
           h('div', { className: 'hyd-sec-h' },
-            h('h3', null, '模型解析'),
+            h('h3', null, '模型解析 ', h('span', { className: 'hyd-tag flag warn', title: t('modelDevHint') }, t('modelDev'))),
             h('div', { className: 'hyd-graph-actions' },
               h('span', { className: 'hyd-note' }, busy ? (busy === 'verify' ? '正在核验…' : '处理中…') :
                 data ? (report.origin === 'submitted' ? '补充材料 · ' : '') + data.equations.length + ' 条方程' :
@@ -9622,7 +9627,7 @@ function modelTimeLabel(item) {
         ) : null;
         return h('section', { id: 'hyd-model-onboarding', className: 'hyd-detail hyd-model-import', 'aria-labelledby': 'hyd-model-onboarding-title' },
           h('header', { className: 'hyd-model-import-head' },
-            h('h2', { id: 'hyd-model-onboarding-title' }, t('modelImport')),
+            h('h2', { id: 'hyd-model-onboarding-title' }, t('modelImport'), ' ', h('span', { className: 'hyd-tag flag warn', title: t('modelDevHint') }, t('modelDev'))),
             h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini', disabled: !!busy, onClick: props.onClose }, t('btnCancel')),
           ),
           h('ol', { className: 'hyd-model-import-steps' }, ['modelImportFiles', 'modelImportReview', 'modelImportConfirm'].map(function (key, index) {
@@ -9630,6 +9635,7 @@ function modelTimeLabel(item) {
               h('span', { className: 'hyd-model-step-no', 'aria-hidden': true }, index < step ? '✓' : String(index + 1)), t(key),
             );
           })),
+          h('p', { className: 'hyd-model-import-notice warn' }, t('modelDevHint')),
           props.hostOutdated ? h('p', { className: 'hyd-model-import-notice warn', role: 'alert' }, t('modelImportHostOutdated')) : null,
           step === 0
             ? h(Frag, null,
@@ -9898,9 +9904,11 @@ function modelTimeLabel(item) {
               h('div', { className: 'hyd-model-list' },
                 h('div', { className: 'hyd-model-list-head' },
                   h('h2', null, t('modelListTitle')),
-                  h('button', { type: 'button', className: 'hyd-btn hyd-mini accent', disabled: onboarding,
-                    'aria-expanded': onboarding, 'aria-controls': 'hyd-model-onboarding',
-                    onClick: function () { setOnboarding(true); } }, '＋ ' + t('modelImport')),
+                  h('div', { className: 'hyd-model-list-actions' },
+                    h('span', { className: 'hyd-tag flag warn', title: t('modelDevHint') }, t('modelDev')),
+                    h('button', { type: 'button', className: 'hyd-btn hyd-mini accent', disabled: onboarding,
+                      'aria-expanded': onboarding, 'aria-controls': 'hyd-model-onboarding',
+                      onClick: function () { setOnboarding(true); } }, '＋ ' + t('modelImport'))),
                 ),
                 scope !== 'external' && envReady && !onboarding && hasFetch()
                   ? h('div', { className: 'hyd-model-analysis' }, h(ModelAnalysisPlan, { actions: catalog?.graphActions })) : null,
