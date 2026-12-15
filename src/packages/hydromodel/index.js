@@ -28,6 +28,8 @@ import { readProvisioning } from '../../env/provision.js'
 import { createExternalModels } from './external-models.js'
 import { registerCalibrateTool } from './tools/calibrate.js'
 import { registerEvaluateTool } from './tools/evaluate.js'
+import { registerGraphTool } from './tools/model-graph.js'
+import { createGraphService } from './tools/model-graph.logic.js'
 import { registerModelTool } from './tools/model.js'
 import { registerSimulateTool } from './tools/simulate.js'
 
@@ -38,6 +40,7 @@ import { registerSimulateTool } from './tools/simulate.js'
  * @property {any} io
  * @property {(name: string) => boolean} [isToolEnabled]
  * @property {ReturnType<typeof createHydromodelCore>} [hydromodelCore]
+ * @property {Parameters<typeof registerCalibrateTool>[2]} [calibrationJobs]
  */
 
 /**
@@ -65,8 +68,11 @@ export function registerHydromodel(ctx, deps) {
       }),
     )
   }
+  if (isToolEnabled('hydro_model_graph')) {
+    disposers.push(registerGraphTool(ctx, core.graphs))
+  }
   if (isToolEnabled('hydro_calibrate')) {
-    disposers.push(registerCalibrateTool(ctx, runDeps('model_run.py')))
+    disposers.push(registerCalibrateTool(ctx, runDeps('model_run.py'), deps.calibrationJobs))
   }
   if (isToolEnabled('hydro_simulate')) {
     disposers.push(registerSimulateTool(ctx, runDeps('model_run.py')))
@@ -124,7 +130,7 @@ export function createHydromodelCore({ config, io }) {
   // 本机能力：批量率定用它决定开几个进程（核数-1、留 2GB 余量，上限 8）。
   const system = {
     cpuCount: typeof availableParallelism === 'function' ? availableParallelism() : cpus().length,
-    freeMemBytes: freemem(),
+    get freeMemBytes() { return freemem() },
   }
 
   const invoker = makeInvoker({ config, io, runtime })
@@ -135,6 +141,13 @@ export function createHydromodelCore({ config, io }) {
       const status = await env.status()
       if (!status.ready) throw new HydroToolError(ERROR_CODES.ENV_NOT_READY, '请先准备水文工作台的 Python 环境。')
       return invoker({ ...pathsFor('model_run.py'), params, options: { timeoutMs: 20_000 } })
+    },
+  })
+  const graphs = createGraphService({
+    config, io, externalModels,
+    async run(params) {
+      if (!(await env.status()).ready) throw new HydroToolError(ERROR_CODES.ENV_NOT_READY, '请先准备水文工作台的 Python 环境。')
+      return invoker({ ...pathsFor('model_run.py'), params, options: { timeoutMs: params.action === 'verify' ? 240000 : 20000 } })
     },
   })
   const runDeps = (scriptName) => ({
@@ -149,7 +162,7 @@ export function createHydromodelCore({ config, io }) {
     invokePython: invoker,
   })
 
-  return { env, artifacts, datasets, system, pathsFor, invoker, runDeps, runtime, externalModels }
+  return { env, artifacts, datasets, system, pathsFor, invoker, runDeps, runtime, externalModels, graphs }
 }
 
 /**

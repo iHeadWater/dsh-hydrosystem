@@ -113,6 +113,8 @@ const NON_TOOL_FILES = new Set([
   'run-schemas.js',
   // 模型图谱的离线指南/示例数据：不是工具本身，被 model-graph.js 共用
   'graph-guide.js',
+  // 图谱诊断的纯函数格式化：被 model-graph.logic.js 共用（graphDiagnosis/graphError）
+  'graph-diagnosis.js',
 ])
 
 /** 参与检查的工具文件（带包前缀，避免两个包同名文件互相掩盖）。 */

@@ -91,8 +91,8 @@ export function calibrateParameters() {
       description:
         '允许 agent 在一轮里同时发起多次本工具调用（默认 false = DSH 串行执行，最安全的回退）。批量率定请优先用 basins，它内部的并发是受控的。',
     },
-    trainPeriod: { ...DATE_RANGE, description: '训练期 ["起","止"]，两端含；至少 365 天。', required: true },
-    testPeriod: { ...DATE_RANGE, description: '测试期 ["起","止"]，必须晚于训练期；至少 30 天。', required: true },
+    trainPeriod: { ...DATE_RANGE, description: '训练期 ["起","止"]，两端都计入。日和小时模型至少 365 天，月模型 12 个整月，年模型 2 个整年。', required: true },
+    testPeriod: { ...DATE_RANGE, description: '测试期 ["起","止"]，必须晚于训练期。日和小时模型至少 30 天，月和年模型至少一个完整周期。', required: true },
     algorithm: {
       ...STRING,
       enum: ALGORITHMS.map((item) => item.id),
@@ -110,7 +110,8 @@ export function calibrateParameters() {
       description:
         '算法参数（SCE_UA: rep/ngs/kstop/peps/percento/seed；GA: pop_size/n_generations/…；scipy: max_iterations/ftol/gtol）。preset=custom 时必须给，fast/precise 时忽略。',
     },
-    warmupLength: { type: 'integer', description: '预热天数（在训练期之前多取，默认 365）。' },
+    timeUnit: { ...STRING, enum: ['1h','3h','1D','1M'], description: '源数据步长。小时 XAJ 用 1h。年、月模型可由更细步长按自然周期汇总。' },
+    warmupLength: { type: 'integer', description: '预热步数，按模型时步计算。' },
     paramRangeFile: { ...STRING, description: '自定义参数上下限文件（YAML/JSON）；不给则用模型默认范围。' },
     paramRanges: {
       ...NUMBER_MAP,
@@ -278,12 +279,13 @@ export function simulateParameters() {
     period: { ...DATE_RANGE, description: '模拟时段 ["起","止"]，两端含。', required: true },
     parameters: { ...NUMBER_MAP, description: '物理参数（hydro_model describe 看名字与范围）。与 fromCalibration 二选一。' },
     fromCalibration: { ...STRING, description: '率定产物里的 calibration.json 路径。与 parameters 二选一。' },
-    warmupLength: { type: 'integer', description: '预热天数（默认 365）。' },
+    timeUnit: { ...STRING, enum: ['1h','3h','1D','1M'], description: '源数据步长。小时 XAJ 用 1h。年、月模型可由更细步长按自然周期汇总。' },
+    warmupLength: { type: 'integer', description: '模型预热步数。' },
     allowNegativeFlow: {
       ...BOOLEAN,
       description: '观测里有真实负流量时设为 true：负值按 0 处理再算指标。默认 false。',
     },
-    unit: { ...STRING, enum: ['mm/d', 'm^3/s'], description: '输出单位，默认 mm/d（径流深）。' },
+    unit: { ...STRING, enum: ['mm/h','mm/d','mm/month','mm/year','m^3/s'], description: '输出单位，默认按模型步长输出（径流深）。' },
     basinArea: { ...NUMBER, description: '输出 m³/s 时需要的流域面积 km²。' },
     force: { ...BOOLEAN, description: '忽略已有产物，强制重算。' },
     reuse: { ...BOOLEAN, description: '同参数命中已有产物时直接复用（默认 true）。' },
@@ -338,8 +340,9 @@ export function evaluateParameters() {
       items: { type: 'string', enum: METRIC_NAMES },
       description: '要算的指标，默认 NSE/KGE/RMSE。',
     },
-    warmupLength: { type: 'integer', description: '预热天数（默认 365）。' },
-    unit: { ...STRING, enum: ['mm/d', 'm^3/s'], description: '输出单位，默认 mm/d。' },
+    timeUnit: { ...STRING, enum: ['1h','3h','1D','1M'], description: '源数据步长。小时 XAJ 用 1h。年、月模型可由更细步长按自然周期汇总。' },
+    warmupLength: { type: 'integer', description: '模型预热步数。' },
+    unit: { ...STRING, enum: ['mm/h','mm/d','mm/month','mm/year','m^3/s'], description: '输出单位，默认按模型步长输出。' },
     basinArea: { ...NUMBER, description: '输出 m³/s 时需要的流域面积 km²。' },
     force: { ...BOOLEAN, description: '忽略已有产物，强制重算。' },
     reuse: { ...BOOLEAN, description: '同参数命中已有产物时直接复用（默认 true）。' },

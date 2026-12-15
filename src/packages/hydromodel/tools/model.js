@@ -81,6 +81,7 @@ const LIST_BRANCH = {
         additionalProperties: false,
         properties: {
           id: { type: 'string', required: true, description: '模型 id，直接用于 hydro_calibrate 的 model。' },
+          timeUnits: { type: 'array', items: { type: 'string' } },
           modelRef: { type: 'string', description: '已接入模型的版本快照。' },
           version: { type: 'string' },
           nParams: { ...NULLABLE_INTEGER, required: true, description: '参数个数；不可率定的模型为 null。' },
@@ -126,6 +127,7 @@ const DESCRIBE_BRANCH = {
   additionalProperties: false,
   properties: {
     ...commonBranch('describe'),
+    timeUnits: { type: 'array', items: { type: 'string' } },
     model: { type: 'string', required: true },
     modelRef: { type: 'string' },
     version: { type: 'string' },

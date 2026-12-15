@@ -1,0 +1,12 @@
+{
+  "schema": "hydrosystem.daily-model-binding/v1",
+  "model_id": "xaj-mz-equations",
+  "version": "0.4.0-hf-mz",
+  "inputs": {
+    "P": "precipitation",
+    "E": "potential_evapotranspiration"
+  },
+  "warmup_index": "WARM",
+  "warmup_steps": 365,
+  "streamflow": "Q"
+}

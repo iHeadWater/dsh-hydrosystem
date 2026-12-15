@@ -18,13 +18,13 @@
 | --- | --- |
 | 登记已有数据、查看地图、核查全流域 | 「数据」 · [登记和核查](docs/USER-GUIDE.md#3-登记一个数据集) |
 | 用已有数据估模型参数，并在另一段日期上验证 | 「模型」 · [率定和验证](docs/USER-GUIDE.md#5-做一次率定和验证) |
-| 接入自己的日尺度 Python 模型 | 「模型 → 接入模型」 · [接入说明和示例](docs/MODEL-ONBOARDING.md) |
+| 接入自己的小时、日、月或年尺度 Python 模型 | 「模型 → 接入模型」 · [接入说明和示例](docs/MODEL-ONBOARDING.md) |
 | 查找已保存的图、报告或率定结果 | 「产物」 · [产物和复用](docs/REUSE.md) |
 
-工作台关闭时，DSH 对话仍可使用插件的 13 个水文工具。 [工具指南](docs/TOOLS-DATA.md)
+工作台关闭时，DSH 对话仍可使用插件的 14 个水文工具。 [工具指南](docs/TOOLS-DATA.md)
 
 ## 使用条件
 
-支持 DSH `>=0.2.2-rc.1 <0.3.0-0`、Node.js `>=22`。计算需要 Python 3.10 或更新版本，建议使用 Python 3.12。率定依赖可在「模型」页按提示准备。登记保留原始数据文件，分析结果默认写入 `$DSH_HOME/hydrosystem/` 下的产物库。
+支持 DSH `>=0.2.2-rc.1 <0.3.0-0`、Node.js `>=22`。计算需要 Python 3.10 或更新版本，公式转换需要 Python 3.11 或更新版本，建议使用 Python 3.12。率定依赖可在「模型」页按提示准备。登记保留原始数据文件，分析结果默认写入 `$DSH_HOME/hydrosystem/` 下的产物库。
 
-[自制数据集格式](docs/SELF-MADE-DATASET.md) · [插件架构](docs/ARCHITECTURE.md) · [版本说明](CHANGELOG.md) · [MIT 许可证](LICENSE)
+[自制数据集格式](docs/SELF-MADE-DATASET.md) · [插件架构](docs/ARCHITECTURE.md) · [版本说明](CHANGELOG.md) · [MIT 许可证](LICENSE) · [HydroSystem 转换组件许可](vendor/hydrosystem/LICENSE)

@@ -1,0 +1,358 @@
+{
+  "gr4j": {
+    "roundtrips": {
+      "python": {
+        "equal": true
+      },
+      "formula": {
+        "equal": true
+      },
+      "latex": {
+        "equal": true
+      },
+      "graph": {
+        "equal": true
+      }
+    },
+    "identity": {
+      "model": "gr4j",
+      "matched": true,
+      "version": "0.4.0",
+      "sha256": "5a8bbd51e14a670246c4ef68bfbd19dec4dce8077684f58e35ac06dedb585759",
+      "variant": "Single-basin daily physical parameters; includes the native unit-hydrograph reset at the warmup boundary."
+    },
+    "source_exact": "catalog",
+    "source_with_comment": {
+      "error": "<model>: unsupported Python module statement at line 12: from typing import Optional, Tuple is outside the equation-level reader. Supply versioned model equations to convert, or use model-graph python --entry to inspect source dependencies."
+    }
+  },
+  "xaj": {
+    "roundtrips": {
+      "python": {
+        "equal": true
+      },
+      "formula": {
+        "equal": true
+      },
+      "latex": {
+        "equal": true
+      },
+      "graph": {
+        "equal": true
+      }
+    },
+    "identity": {
+      "model": "xaj",
+      "matched": true,
+      "version": "0.4.0",
+      "sha256": "72a7b3b11fe1dba56f86ac116ec3d5ae9d323f210a31adce7cd9d1ebf6a50d84",
+      "variant": "Single-basin daily physical parameters; name=xaj, source_type=sources, source_book=HF, CSL routing, default initial states, explicit warmup boundary."
+    },
+    "source_exact": "catalog",
+    "source_with_comment": {
+      "error": "<model>: unsupported Python module statement at line 11: from typing import Union is outside the equation-level reader. Supply versioned model equations to convert, or use model-graph python --entry to inspect source dependencies."
+    }
+  },
+  "two-store": {
+    "python": {
+      "equal": true
+    },
+    "formula": {
+      "equal": true
+    },
+    "latex": {
+      "equal": true
+    },
+    "graph": {
+      "equal": true
+    }
+  },
+  "linear": {
+    "status": "parsed",
+    "equations": 6,
+    "structure": "缺少水文过程声明，或缺少能唯一识别储量与通量的方程证据。",
+    "first_4_ref": [
+      11.600000000000001,
+      6.16,
+      14.095999999999998,
+      7.6575999999999995
+    ],
+    "first_4_generated": [
+      11.600000000000001,
+      6.16,
+      14.095999999999998,
+      7.6575999999999995
+    ],
+    "comparison": {
+      "expected_n": 30,
+      "actual_n": 30,
+      "pass_strict": true,
+      "max_abs": 0.0,
+      "max_rel": 0.0,
+      "rmse": 0.0,
+      "sum_delta": 0.0,
+      "first_bad_t": null,
+      "worst_t": 0,
+      "nan_ref": 0,
+      "nan_actual": 0,
+      "inf_ref": 0,
+      "inf_actual": 0,
+      "error": ""
+    }
+  },
+  "changed_two_store": {
+    "status": "parsed",
+    "equations": 12,
+    "structure": "缺少水文过程声明，或缺少能唯一识别储量与通量的方程证据。",
+    "first_4_ref": [
+      9.504,
+      2.6860800000000005,
+      23.096448,
+      1.9730687999999998
+    ],
+    "first_4_generated": [
+      9.504,
+      2.6860800000000005,
+      23.096448,
+      1.9730687999999998
+    ],
+    "comparison": {
+      "expected_n": 30,
+      "actual_n": 30,
+      "pass_strict": true,
+      "max_abs": 0.0,
+      "max_rel": 0.0,
+      "rmse": 0.0,
+      "sum_delta": 0.0,
+      "first_bad_t": null,
+      "worst_t": 0,
+      "nan_ref": 0,
+      "nan_actual": 0,
+      "inf_ref": 0,
+      "inf_actual": 0,
+      "error": ""
+    }
+  },
+  "loop_carried_parameter_alias": {
+    "status": "parsed",
+    "equations": 7,
+    "structure": "缺少水文过程声明，或缺少能唯一识别储量与通量的方程证据。",
+    "first_4_ref": [
+      11.600000000000001,
+      3.08,
+      3.8320000000000003,
+      1.6244
+    ],
+    "first_4_generated": [
+      11.600000000000001,
+      6.16,
+      14.095999999999998,
+      7.6575999999999995
+    ],
+    "comparison": {
+      "expected_n": 30,
+      "actual_n": 30,
+      "pass_strict": false,
+      "max_abs": 15.499997095857173,
+      "max_rel": 33583880.17854907,
+      "rmse": 11.694370279228618,
+      "sum_delta": 326.95180380740044,
+      "first_bad_t": 1,
+      "worst_t": 28,
+      "nan_ref": 0,
+      "nan_actual": 0,
+      "inf_ref": 0,
+      "inf_actual": 0,
+      "error": ""
+    }
+  },
+  "unused_warmup_interface": {
+    "status": "parsed",
+    "equations": 6,
+    "structure": "缺少水文过程声明，或缺少能唯一识别储量与通量的方程证据。",
+    "first_4_ref": [
+      11.600000000000001,
+      6.16,
+      14.095999999999998,
+      7.6575999999999995
+    ],
+    "first_4_generated": [
+      11.600000000000001,
+      6.16,
+      14.095999999999998,
+      7.6575999999999995
+    ],
+    "comparison": {
+      "expected_n": 30,
+      "actual_n": 30,
+      "pass_strict": true,
+      "max_abs": 0.0,
+      "max_rel": 0.0,
+      "rmse": 0.0,
+      "sum_delta": 0.0,
+      "first_bad_t": null,
+      "worst_t": 0,
+      "nan_ref": 0,
+      "nan_actual": 0,
+      "inf_ref": 0,
+      "inf_actual": 0,
+      "error": ""
+    }
+  },
+  "ordinary_code": {
+    "nested_if": {
+      "status": "partial",
+      "diagnostics": [
+        "model.py:6: 需要补充分支、循环或调用的语义"
+      ]
+    },
+    "nested_loop": {
+      "status": "partial",
+      "diagnostics": [
+        "model.py:6: 需要补充分支、循环或调用的语义"
+      ]
+    },
+    "helper": {
+      "status": "partial",
+      "diagnostics": [
+        "model.py:1: 需要单一、无装饰器的日模型入口"
+      ]
+    },
+    "numpy": {
+      "status": "partial",
+      "diagnostics": [
+        "model.py:1: 需要核对顶层语句或外部依赖"
+      ]
+    },
+    "history": {
+      "status": "partial",
+      "diagnostics": [
+        "model.py:6: 未解析的变量 result"
+      ]
+    }
+  },
+  "missing_manifest": {
+    "error": "单个 .py 文件必须在顶层声明一次 HYDROSYSTEM_MODEL。"
+  },
+  "relative_import": {
+    "error": "模型包只包含一个 Python 模块，请移除相对导入。"
+  },
+  "missing_unit": {
+    "error": "参数 fraction 缺少单位或边界。"
+  },
+  "ambiguous_state_init": {
+    "status": "partial",
+    "diagnostics": [
+      "model.py:3: 状态初值需为数值常量"
+    ]
+  },
+  "number_digest": [
+    "5b46d2222ba23adcd6dcf2b482a4873cb65036a4aaa966a3ce7efb576ea74953",
+    "961856fcc2dd2fab19c23000315d8e4e6d5f3f87f491ddc34877c150a58251a2"
+  ],
+  "unicode_name": "审阅🌧 <tag> Ω",
+  "simple_roundtrips": {
+    "python": {
+      "equal": true
+    },
+    "formula": {
+      "equal": true
+    },
+    "latex": {
+      "equal": true
+    },
+    "graph": {
+      "equal": true
+    }
+  },
+  "plain_latex_with_metadata": "parsed",
+  "standalone_validate_bad_binding": "parsed",
+  "standalone_build_bad_binding": {
+    "error": "binding must map every model input exactly once to forcing, a basin attribute, or warmup_index"
+  },
+  "matched_source_binding_override": "gr4j-equations",
+  "integer_parameter": {
+    "static_prepare": "accepted",
+    "probe": {
+      "error": "模型模拟失败：parameter factor must be an integer"
+    },
+    "explicit_integer": [
+      3.0
+    ]
+  },
+  "invalid_warmup_runtime": {
+    "gr4j": {
+      "-1": 4,
+      "4": 4,
+      "5": 4,
+      "1.5": {
+        "error": "模型模拟失败：'float' object cannot be interpreted as an integer"
+      },
+      "True": 4
+    },
+    "xaj": {
+      "-1": 4,
+      "4": 4,
+      "5": 4,
+      "1.5": {
+        "error": "模型模拟失败：'float' object cannot be interpreted as an integer"
+      },
+      "True": 4
+    },
+    "two-store": {
+      "-1": 4,
+      "4": 4,
+      "5": 4,
+      "1.5": 4,
+      "True": 4
+    }
+  },
+  "gr4j_zero_exchange_water_budget": {
+    "input": 25,
+    "initial_stores": 220.0,
+    "final_stores": 184.98297004628836,
+    "native_runoff": 103.3334370734228,
+    "generated_totals": {
+      "Pr": 43.538754175997525,
+      "Q9": 43.45057730110878,
+      "Q1": 43.404583994599875,
+      "Q": 103.33343707342289
+    },
+    "routing_ceiling_reached": false,
+    "water_budget_residual": -43.31640711971116
+  },
+  "numba_smoke": {
+    "gr4j": {
+      "expected_n": 30,
+      "actual_n": 30,
+      "pass_strict": true,
+      "max_abs": 0.0,
+      "max_rel": 0.0,
+      "rmse": 0.0,
+      "sum_delta": 0.0,
+      "first_bad_t": null,
+      "worst_t": 0,
+      "nan_ref": 0,
+      "nan_actual": 0,
+      "inf_ref": 0,
+      "inf_actual": 0,
+      "error": ""
+    },
+    "xaj": {
+      "expected_n": 30,
+      "actual_n": 30,
+      "pass_strict": true,
+      "max_abs": 0.0,
+      "max_rel": 0.0,
+      "rmse": 0.0,
+      "sum_delta": 0.0,
+      "first_bad_t": null,
+      "worst_t": 0,
+      "nan_ref": 0,
+      "nan_actual": 0,
+      "inf_ref": 0,
+      "inf_actual": 0,
+      "error": ""
+    }
+  }
+}

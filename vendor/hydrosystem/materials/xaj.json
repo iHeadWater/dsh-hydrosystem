@@ -1,0 +1,403 @@
+{
+  "model": "XAJ daily (0.4.0-hf-csl)",
+  "time": "t",
+  "timestep": "1D",
+  "provenance": {
+    "package": "hydromodel",
+    "package_version": "0.4.0",
+    "source": "hydromodel/models/xaj.py",
+    "sha256": "72a7b3b11fe1dba56f86ac116ec3d5ae9d323f210a31adce7cd9d1ebf6a50d84",
+    "variant": "Single-basin daily physical parameters; name=xaj, source_type=sources, source_book=HF, CSL routing, default initial states, explicit warmup boundary."
+  },
+  "variables": {
+    "P": {
+      "role": "input",
+      "unit": "mm/day"
+    },
+    "E": {
+      "role": "input",
+      "unit": "mm/day"
+    },
+    "WARM": {
+      "role": "input",
+      "unit": "step"
+    },
+    "K": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0.1,
+        1
+      ]
+    },
+    "B": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0.1,
+        0.4
+      ]
+    },
+    "IM": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0.01,
+        0.1
+      ]
+    },
+    "UM": {
+      "role": "parameter",
+      "unit": "mm",
+      "bounds": [
+        0,
+        20
+      ]
+    },
+    "LM": {
+      "role": "parameter",
+      "unit": "mm",
+      "bounds": [
+        60,
+        90
+      ]
+    },
+    "DM": {
+      "role": "parameter",
+      "unit": "mm",
+      "bounds": [
+        60,
+        120
+      ]
+    },
+    "C": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0,
+        0.2
+      ]
+    },
+    "SM": {
+      "role": "parameter",
+      "unit": "mm",
+      "bounds": [
+        1,
+        100
+      ]
+    },
+    "EX": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        1,
+        1.5
+      ]
+    },
+    "KI": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0,
+        0.7
+      ]
+    },
+    "KG": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0,
+        0.7
+      ]
+    },
+    "CS": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0,
+        1
+      ]
+    },
+    "L": {
+      "role": "parameter",
+      "unit": "day",
+      "bounds": [
+        1,
+        10
+      ]
+    },
+    "CI": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0,
+        0.9
+      ]
+    },
+    "CG": {
+      "role": "parameter",
+      "unit": "dimensionless",
+      "bounds": [
+        0.98,
+        0.998
+      ]
+    },
+    "WU": {
+      "role": "state",
+      "initial": 0,
+      "unit": "mm"
+    },
+    "WL": {
+      "role": "state",
+      "initial": 0,
+      "unit": "mm"
+    },
+    "WD": {
+      "role": "state",
+      "initial": 0,
+      "unit": "mm"
+    },
+    "S": {
+      "role": "state",
+      "initial": 0,
+      "unit": "mm"
+    },
+    "FR": {
+      "role": "state",
+      "initial": 0.1,
+      "unit": "dimensionless"
+    },
+    "QI": {
+      "role": "state",
+      "initial": 0.1,
+      "unit": "mm/day"
+    },
+    "QG": {
+      "role": "state",
+      "initial": 0.1,
+      "unit": "mm/day"
+    },
+    "QT": {
+      "role": "state",
+      "initial": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "unit": "mm/day"
+    },
+    "Q": {
+      "role": "state",
+      "initial": 0,
+      "unit": "mm/day"
+    },
+    "ET": {
+      "role": "output",
+      "unit": "mm/day"
+    }
+  },
+  "outputs": [
+    "Q",
+    "ET",
+    "WU",
+    "WL",
+    "WD",
+    "S",
+    "FR",
+    "QI",
+    "QG"
+  ],
+  "equations": [
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Pnow = max(P[t], 0)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "PET = max(E[t] * K, 0)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "WM = UM + LM + DM"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Wu = 0.5 * UM if t == 0 else WU[t]"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Wl = 0.5 * LM if t == 0 else WL[t]"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Wd = 0.5 * DM if t == 0 else WD[t]"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Wtotal = Wu + Wl + Wd"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Wold = min(Wtotal, WM - 1e-5)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "EU = min(Wu + Pnow, PET)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Deficit = PET - EU"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "ED = C * Deficit - Wl if Wl < C * LM and Wl < C * Deficit else 0"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "EL = 0 if Wu + Pnow >= PET else Deficit * Wl / LM if Wl >= C * LM else min(C * Deficit, Wl)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "ET = EU + EL + ED"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Pdiff = Pnow - ET"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Pe = max(Pdiff, 0)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Wmax = WM * (1 + B)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "A = Wmax * (1 - (1 - Wold / WM) ** (1 / (1 + B)))"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Rraw = (Pe - (WM - Wold) + WM * (1 - min(A + Pe, Wmax) / Wmax) ** (1 + B) if Pe + A < Wmax else Pe - (WM - Wold)) if Pe > 0 else 0"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Runoff = max(Rraw, 0)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "Rim = max(Pe * IM, 0)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "WuNext = min(Wu + Pdiff - Runoff, UM) if Pdiff > 0 else max(Wu + Pdiff, 0)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "WdNext = (Wtotal + Pdiff - Runoff - UM - LM if Wu + Wl + Pdiff - Runoff > UM + LM else Wd) if Pdiff > 0 else Wd - ED"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "WlNext = Wtotal + Pdiff - Runoff - WuNext - WdNext if Pdiff > 0 else Wl - EL"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "WU[t+1] = clip(WuNext, 0, UM)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "WL[t+1] = clip(WlNext, 0, LM)"
+    },
+    {
+      "module": "evaporation_and_generation",
+      "expression": "WD[t+1] = clip(WdNext, 0, DM)"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "KIeff = KI if KI + KG < 1 else (1 - 1e-5) / (KI + KG) * KI"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "KGeff = KG if KI + KG < 1 else (1 - 1e-5) / (KI + KG) * KG"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "Sprev = 0.5 * SM if t == 0 else S[t]"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "FR[t+1] = Runoff / Pe if Runoff > 0 else FR[t]"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "SS = min(FR[t] * Sprev / FR[t+1] if Runoff > 0 else Sprev, SM)"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "MS = SM * (1 + EX)"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "AU = MS * (1 - (1 - SS / SM) ** (1 / (1 + EX)))"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "RSraw = (FR[t+1] * (Pe - SM + SS + SM * (1 - min(Pe + AU, MS) / MS) ** (1 + EX)) if Pe + AU < MS else FR[t+1] * (Pe + SS - SM)) if Runoff > 0 else 0"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "RS = min(RSraw, Runoff)"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "Free = min(SS + (Runoff - RS) / FR[t+1] if Runoff > 0 else Sprev, SM)"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "RI = KIeff * Free * FR[t+1]"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "RG = KGeff * Free * FR[t+1]"
+    },
+    {
+      "module": "sources_HF",
+      "expression": "S[t+1] = Free * (1 - KIeff - KGeff)"
+    },
+    {
+      "module": "routing_CSL",
+      "expression": "QI[t+1] = CI * QI[t] + (1 - CI) * (RI * (1 - IM))"
+    },
+    {
+      "module": "routing_CSL",
+      "expression": "QG[t+1] = CG * QG[t] + (1 - CG) * (RG * (1 - IM))"
+    },
+    {
+      "module": "routing_CSL",
+      "expression": "QT[t] = RS * (1 - IM) + Rim + QI[t+1] + QG[t+1]"
+    },
+    {
+      "module": "routing_CSL",
+      "expression": "Age = t if t < WARM else t - WARM"
+    },
+    {
+      "module": "routing_CSL",
+      "expression": "Window = WARM if t < WARM else len(P) - WARM"
+    },
+    {
+      "module": "routing_CSL",
+      "expression": "Lag = min(floor(L), Window - 1)"
+    },
+    {
+      "module": "routing_CSL",
+      "expression": "Q[t] = QT[t] if Age < Lag else CS * (0 if Age == 0 else Q[t-1]) + (1 - CS) * sum_over(j, Lag, Lag, QT[t-j])"
+    }
+  ]
+}

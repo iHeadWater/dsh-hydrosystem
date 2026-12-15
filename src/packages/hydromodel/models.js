@@ -47,8 +47,8 @@ export const MODELS = Object.freeze([
     excludedReason: null,
     summary: '新安江的 mizuRoute 变体（15 参数，CSL 换成 A/THETA），与 xaj 同一实现',
   },
-  { id: 'gr1a', nParams: 1, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR1A（1 参数），最简 GR 模型' },
-  { id: 'gr2m', nParams: 2, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR2M（2 参数），月模型常用，日步长可跑' },
+  { id: 'gr1a', nParams: 1, timeUnits: ['1Y'], calibratable: true, excludedReason: null, summary: '按完整自然年汇总输入，使用 SCE-UA 率定。' },
+  { id: 'gr2m', nParams: 2, timeUnits: ['1M'], calibratable: true, excludedReason: null, summary: '按完整自然月汇总输入，使用 SCE-UA 率定。' },
   { id: 'gr3j', nParams: 3, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR3J（3 参数）' },
   { id: 'gr4j', nParams: 4, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR4J（4 参数），国际上最常用的日模型之一，单次模拟最快' },
   { id: 'gr5j', nParams: 5, timeUnits: ['1D'], calibratable: true, excludedReason: null, summary: 'GR5J（5 参数）' },
@@ -96,7 +96,7 @@ export const MODELS = Object.freeze([
   },
 ])
 
-/** 可率定的 10 个模型 id（顺序同 MODELS）。 @type {readonly string[]} */
+/** 可率定模型 id（顺序同 MODELS）。 @type {readonly string[]} */
 export const CALIBRATABLE_MODEL_IDS = Object.freeze(MODELS.filter((m) => m.calibratable).map((m) => m.id))
 
 /** 3 种算法。SCE-UA 默认 ngs=20，rep 由参数个数推导（见 defaultAlgorithmParams）。 @type {readonly AlgorithmEntry[]} */

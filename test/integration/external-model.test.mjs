@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { createNodeIo } from '../../src/bridge/node-io.js'
 import { normalizeConfig } from '../../src/config.normalize.js'
 import { writeDatasetRecord } from '../../src/data/registry.js'
+import { makeDatasetInvoker } from '../../src/packages/hydrodataset/index.js'
 import { createHydromodelCore } from '../../src/packages/hydromodel/index.js'
 import { handleCalibrate, handleEvaluate, handleSimulate } from '../../src/packages/hydromodel/tools/run.logic.js'
 import { createPanelService } from '../../src/panel/service.js'
@@ -68,7 +69,7 @@ test('真实 Python：接入模型后台率定、记录进度并自动入库，�
     } })
     const core = createHydromodelCore({ config, io })
     service = createPanelService({ config, io, env: core.env, data: { collect: async () => ({}) },
-      artifacts: core.artifacts, hydromodel: core, jobsDir: join(config.stateRoot, 'jobs') })
+      artifacts: core.artifacts, hydromodel: core, jobsDir: join(config.stateRoot, 'jobs'), invoke: makeDatasetInvoker({ config, io }) })
     const files = [{ name: 'model.py', text: source }, { name: 'model.yaml', text: manifest }]
     const review = await service.inspectExternalModel({ files })
     const document = ['# 模型说明', '```python', source.trimEnd(), '```', '```yaml', manifest.trimEnd(), '```'].join('\n')
@@ -93,20 +94,37 @@ test('真实 Python：接入模型后台率定、记录进度并自动入库，�
       const rain = 2 + (index % 10)
       return [date, rain, 0.05, 0.4 * (rain - 0.05 * 24)].join(',')
     })
-    await writeFile(join(datasetPath, 'timeseries', '1D', 'B001.csv'),
-      'time,precipitation,potential_evapotranspiration,streamflow\n' + rows.join('\n') + '\n')
+    const csv = join(datasetPath, 'timeseries', '1D', 'B001.csv')
+    await writeFile(csv, 'time,precipitation,missing_input,streamflow\n' + rows.join('\n') + '\n')
     await writeDatasetRecord(io, config.registryDir, { id: 'external_demo', path: datasetPath, reader: 'selfmade',
       timeUnits: ['1D'], timeRange: ['2000-01-01', '2002-03-10'] })
     const plan = await service.calibrationPlan('external_demo', undefined, undefined, registered.modelRef)
     assert.equal(plan.periods.warmupDays, 0)
 
     const inputs = { dataset: 'external_demo', basinId: 'B001', modelRef: registered.modelRef }
+    const calibration = { ...inputs, trainPeriod: ['2000-01-01', '2001-01-01'],
+      testPeriod: ['2001-01-02', '2001-04-02'], timeUnit: '1D', preset: 'custom', algorithmParams: { rep: 90, ngs: 2 } }
+    const readiness = { ...calibration, warmupLength: 0 }
+    const timeRange = [calibration.trainPeriod[0], calibration.testPeriod[1]]
+    async function recheck() {
+      await service.datasetAudits.start({ ...inputs, timeUnit: '1D', kind: 'recheck_basin', timeRange })
+      const deadline = Date.now() + 10_000
+      do {
+        const data = await service.calibrationData(readiness)
+        if (!data.checking) return data.rows[0]
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      } while (Date.now() < deadline)
+      assert.fail('单流域复核没有结束')
+    }
+    assert.deepEqual((await recheck()).missing, ['potential_evapotranspiration'])
+    await assert.rejects(service.startCalibration(calibration), /缺少率定输入/)
+    await writeFile(csv, 'time,precipitation,potential_evapotranspiration,streamflow\n' + rows.join('\n') + '\n')
+    assert.equal((await recheck()).status, 'ready')
+
     const deps = core.runDeps('model_run.py')
     const simulation = await handleSimulate({ ...inputs, period: ['2000-01-01', '2000-02-06'], parameters: { scale: 0.4 } }, deps)
     assert.equal(simulation.modelRef, registered.modelRef)
     assert.ok(simulation.metrics.NSE > 0.9999, JSON.stringify(simulation.metrics))
-    const calibration = { ...inputs, trainPeriod: ['2000-01-01', '2001-01-01'],
-      testPeriod: ['2001-01-02', '2001-04-02'], preset: 'custom', algorithmParams: { rep: 90, ngs: 2 } }
     const startedCalibration = await service.startCalibration(calibration)
     assert.equal(startedCalibration.status, 'running')
     assert.equal(startedCalibration.settings.modelName, 'Test bucket')
@@ -127,6 +145,7 @@ test('真实 Python：接入模型后台率定、记录进度并自动入库，�
     const artifact = await service.artifactDetail(result.artifactId)
     const fromCalibration = join(artifact.dir, 'calibration.json')
     const contract = JSON.parse(await readFile(fromCalibration, 'utf8'))
+    assert.equal(contract.requestedTimeUnit, '1D')
     assert.equal(contract.modelRef, registered.modelRef)
     assert.equal(contract.dataset, 'external_demo')
     const changedFiles = [{ name: 'model.py', text: source + '\n# second revision\n' }, files[1]]
@@ -163,6 +182,6 @@ test('真实 Python：接入模型后台率定、记录进度并自动入库，�
     assert.equal(nativeProgress.at(-1)?.artifactId, builtIn.artifactId)
   } finally {
     service?.dispose()
-    await rm(root, { recursive: true, force: true })
+    await rm(root, { recursive: true, force: true, maxRetries: 4 })
   }
 })

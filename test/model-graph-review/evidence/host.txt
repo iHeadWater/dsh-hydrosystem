@@ -1,0 +1,98 @@
+{
+  "version": "0.2.2-rc.1",
+  "registered": [
+    "hydro_workspace",
+    "hydro_diagnose",
+    "hydro_inspect",
+    "hydro_plot",
+    "hydro_convert",
+    "hydro_qc",
+    "hydro_dataset",
+    "hydro_catalog",
+    "hydro_series",
+    "hydro_model",
+    "hydro_model_graph",
+    "hydro_calibrate",
+    "hydro_simulate",
+    "hydro_evaluate"
+  ],
+  "acceptedArgs": {
+    "action": "describe",
+    "model": "gr4j",
+    "parameter": "x2"
+  },
+  "graph": {
+    "status": "parsed",
+    "matched": true,
+    "equations": [
+      "F = x2 * (Rclip / x3) ** 3.5"
+    ]
+  },
+  "actions": {
+    "inspect": {
+      "undefinedKeys": [
+        "verified",
+        "modelRef"
+      ],
+      "acceptedOutput": false
+    },
+    "parse": {
+      "undefinedKeys": [
+        "verified",
+        "modelRef"
+      ],
+      "acceptedOutput": false
+    },
+    "diagnose": {
+      "undefinedKeys": [
+        "verified",
+        "modelRef"
+      ],
+      "acceptedOutput": false
+    },
+    "describe": {
+      "undefinedKeys": [
+        "verified",
+        "modelRef"
+      ],
+      "acceptedOutput": false
+    },
+    "convert": {
+      "undefinedKeys": [],
+      "acceptedOutput": true
+    },
+    "export": {
+      "undefinedKeys": [],
+      "acceptedOutput": true
+    },
+    "build": {
+      "undefinedKeys": [],
+      "acceptedOutput": true
+    }
+  }
+}
+node:internal/modules/run_main:111
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Each Agent action must return lossless JSON accepted by the host
++ actual - expected
+
++ [
++   'inspect',
++   'parse',
++   'diagnose',
++   'describe'
++ ]
+- []
+
+    at file:///Users/lighthope/Projects/dsh-hydrosystem/test/model-graph-review/host.mjs:96:16 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: [ 'inspect', 'parse', 'diagnose', 'describe' ],
+  expected: [],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.13.1

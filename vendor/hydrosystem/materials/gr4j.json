@@ -1,0 +1,303 @@
+{
+  "model": "GR4J daily (0.4.0-daily)",
+  "time": "t",
+  "timestep": "1D",
+  "provenance": {
+    "package": "hydromodel",
+    "package_version": "0.4.0",
+    "source": "hydromodel/models/gr4j.py",
+    "sha256": "5a8bbd51e14a670246c4ef68bfbd19dec4dce8077684f58e35ac06dedb585759",
+    "variant": "Single-basin daily physical parameters; includes the native unit-hydrograph reset at the warmup boundary."
+  },
+  "variables": {
+    "P": {
+      "role": "input",
+      "unit": "mm/day",
+      "description": "日降水"
+    },
+    "E": {
+      "role": "input",
+      "unit": "mm/day",
+      "description": "日潜在蒸散"
+    },
+    "WARM": {
+      "role": "input",
+      "unit": "step",
+      "description": "预热边界的步号，单位线在此重新开始累计"
+    },
+    "x1": {
+      "role": "parameter",
+      "unit": "mm",
+      "bounds": [
+        100.0,
+        1200.0
+      ],
+      "description": "产流库容量"
+    },
+    "x2": {
+      "role": "parameter",
+      "unit": "mm/day",
+      "bounds": [
+        -5.0,
+        3.0
+      ],
+      "description": "地下水交换系数"
+    },
+    "x3": {
+      "role": "parameter",
+      "unit": "mm",
+      "bounds": [
+        20.0,
+        300.0
+      ],
+      "description": "汇流库容量"
+    },
+    "x4": {
+      "role": "parameter",
+      "unit": "day",
+      "bounds": [
+        1.1,
+        2.9
+      ],
+      "description": "单位线时间参数"
+    },
+    "S": {
+      "role": "state",
+      "initial": 0,
+      "unit": "mm",
+      "description": "产流库蓄量"
+    },
+    "R": {
+      "role": "state",
+      "initial": 0,
+      "unit": "mm",
+      "description": "汇流库蓄量"
+    },
+    "Pr": {
+      "role": "state",
+      "initial": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "unit": "mm/day",
+      "description": "送入两条单位线的产流水量"
+    },
+    "ET": {
+      "role": "output",
+      "unit": "mm/day",
+      "description": "产流库实际蒸散"
+    },
+    "Q": {
+      "role": "output",
+      "unit": "mm/day",
+      "description": "总径流"
+    },
+    "Pdiff": {
+      "role": "local",
+      "description": "降水减潜在蒸散的有符号差值"
+    },
+    "Pn": {
+      "role": "local",
+      "description": "净降水"
+    },
+    "En": {
+      "role": "local",
+      "description": "净蒸散需求"
+    },
+    "Sclip": {
+      "role": "local",
+      "description": "将步初产流库蓄量限制在容量范围内"
+    },
+    "Sratio": {
+      "role": "local",
+      "description": "步初产流库相对蓄量"
+    },
+    "TP": {
+      "role": "local",
+      "description": "净降水与产流库容量之比的双曲正切"
+    },
+    "TE": {
+      "role": "local",
+      "description": "净蒸散需求与产流库容量之比的双曲正切"
+    },
+    "Ps": {
+      "role": "local",
+      "description": "进入产流库的净降水份额"
+    },
+    "Su": {
+      "role": "local",
+      "description": "蒸散和入库后、渗漏前的产流库蓄量"
+    },
+    "PerRatio": {
+      "role": "local",
+      "description": "计算产流库渗漏的无量纲中间项"
+    },
+    "Perc": {
+      "role": "local",
+      "description": "产流库渗漏量"
+    },
+    "Age": {
+      "role": "local",
+      "description": "当前单位线累计段内已走过的步数"
+    },
+    "Lag1": {
+      "role": "local",
+      "description": "第一条单位线本步使用的最大滞后"
+    },
+    "Lag2": {
+      "role": "local",
+      "description": "第二条单位线本步使用的最大滞后"
+    },
+    "Q9": {
+      "role": "local",
+      "description": "第一条单位线出流，进入汇流库"
+    },
+    "Q1": {
+      "role": "local",
+      "description": "第二条单位线出流，进入直接出流支路"
+    },
+    "Rclip": {
+      "role": "local",
+      "description": "将步初汇流库蓄量限制在容量范围内"
+    },
+    "F": {
+      "role": "local",
+      "description": "地下水交换量，可正可负"
+    },
+    "Ru": {
+      "role": "local",
+      "description": "接收单位线出流和地下水交换后、出流前的汇流库蓄量"
+    },
+    "Rratio": {
+      "role": "local",
+      "description": "出流前汇流库蓄量与库容量之比"
+    },
+    "QR": {
+      "role": "local",
+      "description": "汇流库出流"
+    },
+    "QD": {
+      "role": "local",
+      "description": "计入地下水交换后的直接出流"
+    }
+  },
+  "outputs": [
+    "Q",
+    "ET",
+    "S",
+    "R"
+  ],
+  "equations": [
+    {
+      "module": "production",
+      "expression": "Pdiff = P[t] - E[t]"
+    },
+    {
+      "module": "production",
+      "expression": "Pn = max(Pdiff, 0)"
+    },
+    {
+      "module": "production",
+      "expression": "En = max(-Pdiff, 0)"
+    },
+    {
+      "module": "production",
+      "expression": "Sclip = clip(0.5 * x1 if t == 0 else S[t], 0, x1)"
+    },
+    {
+      "module": "production",
+      "expression": "Sratio = Sclip / x1"
+    },
+    {
+      "module": "production",
+      "expression": "TP = tanh(Pn / x1)"
+    },
+    {
+      "module": "production",
+      "expression": "TE = tanh(En / x1)"
+    },
+    {
+      "module": "production",
+      "expression": "Ps = x1 * (1 - Sratio * Sratio) * TP / (1 + Sratio * TP) if Pn > 0 else 0"
+    },
+    {
+      "module": "production",
+      "expression": "ET = Sclip * (2 - Sratio) * TE / (1 + (1 - Sratio) * TE) if En > 0 else 0"
+    },
+    {
+      "module": "production",
+      "expression": "Su = clip(Sclip - ET + Ps, 0, x1)"
+    },
+    {
+      "module": "production",
+      "expression": "PerRatio = (4.0 / 9.0) * Su / x1"
+    },
+    {
+      "module": "production",
+      "expression": "Perc = Su * (1 - (1 + PerRatio * PerRatio * PerRatio * PerRatio) ** -0.25)"
+    },
+    {
+      "module": "production",
+      "expression": "S[t+1] = Su - Perc"
+    },
+    {
+      "module": "production",
+      "expression": "Pr[t] = Perc + (Pn - Ps)"
+    },
+    {
+      "module": "unit_hydrographs",
+      "expression": "Age = t if t < WARM else t - WARM"
+    },
+    {
+      "module": "unit_hydrographs",
+      "expression": "Lag1 = min(Age, max(1, ceil(x4)) - 1)"
+    },
+    {
+      "module": "unit_hydrographs",
+      "expression": "Lag2 = min(Age, max(1, ceil(2 * x4)) - 1)"
+    },
+    {
+      "module": "unit_hydrographs",
+      "expression": "Q9 = sum_over(j, 0, Lag1, (min(1, (j + 1) / x4) ** 2.5 - min(1, j / x4) ** 2.5) * Pr[t-j])"
+    },
+    {
+      "module": "unit_hydrographs",
+      "expression": "Q1 = sum_over(j, 0, Lag2, ((0.5 * ((j + 1) / x4) ** 2.5 if j + 1 < x4 else 1 - 0.5 * (2 - (j + 1) / x4) ** 2.5 if j + 1 < 2 * x4 else 1) - (0.5 * (j / x4) ** 2.5 if j < x4 else 1 - 0.5 * (2 - j / x4) ** 2.5 if j < 2 * x4 else 1)) * Pr[t-j])"
+    },
+    {
+      "module": "routing",
+      "expression": "Rclip = clip(0.5 * x3 if t == 0 else R[t], 0, x3)"
+    },
+    {
+      "module": "routing",
+      "expression": "F = x2 * (Rclip / x3) ** 3.5"
+    },
+    {
+      "module": "routing",
+      "expression": "Ru = max(Rclip + Q9 + F, 0)"
+    },
+    {
+      "module": "routing",
+      "expression": "Rratio = Ru / x3"
+    },
+    {
+      "module": "routing",
+      "expression": "QR = Ru * (1 - (1 + Rratio * Rratio * Rratio * Rratio) ** -0.25)"
+    },
+    {
+      "module": "routing",
+      "expression": "R[t+1] = Ru - QR"
+    },
+    {
+      "module": "routing",
+      "expression": "QD = max(Q1 + F, 0)"
+    },
+    {
+      "module": "routing",
+      "expression": "Q = QR + QD"
+    }
+  ]
+}

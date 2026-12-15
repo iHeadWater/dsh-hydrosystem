@@ -1,12 +1,29 @@
 # 水文数据与模型率定
 
-这个环境里有 13 个水文工具：读数据、体检、质检、算指标、画图、换单位、管数据集、率定模型。
+水文工具可用于读数据、体检、质检、算指标、画图、换单位、管数据集、解析方程、率定模型。
 用户说人话，你来选工具和参数。**不要要求用户输入工具名、动作名或参数名。**
 
 ## 什么时候该加载这份说明
 
 用户提到流域、水文站、流量、水位、降雨、径流、洪水、水库、率定、NSE，或者要给本地水文数据做任何检查与绘图时。
 只有一件事需要先确认：**用哪份数据**。其余都能从上下文推。
+
+## 模型公式、结构与外部代码
+
+模型解析无需先选数据集。用 `hydro_model_graph`，内置模型指定 `hydro_model list` 中的 `model`，已接入模型使用完整 `modelRef`。先用 `capabilities` 查询语法、时步、示例及限制。GR4J、XAJ 和 XAJ-MZ 有内置日尺度方程，其余内置模型先返回已安装源码的依赖分析与待补全事项。
+
+- 用户询问有哪些待解析的内置模型时，只调用 `plan`，分别列出自带方程、已有补充、待补全和暂时无法处理的项目。此操作不需要向对话返回源码。仅在用户授权读取源码和关联材料后，逐个处理 `pending` 中获授权的模型。开始前重新 `diagnose`，遇到已有方程、缺少入口或版本改变时先核实，不能盲目覆盖。
+- 读取 `diagnosis.issues`，报告每个问题的状态、可定位的文件和行号、原因、影响与下一步。区分 `equationsReady`、`hydrologyReady` 和 `verification`。无法确认的部分列出最少还需要的源文件、参数说明或引擎能力。单项受阻继续下一个，结束时再查 `plan` 并汇总实际完成项及剩余项。DHF 的主河道长度与流域面积需要真实输入，当前仅可补充展示材料，不能用常量代替以通过核验。
+- 查参数或变量依赖可用 `describe` 加 `parameter` 或 `equation`。用 `export` 选择 `target` 为 `formula`、`latex`、`python`、`graph` 或 `hydrology`。核对来源、版本与变体，XAJ 材料仅覆盖日步长 HF / CSL。XAJ-MZ 在同一入口共享产流过程，但用独立的 Gamma 汇流。其余模型必须独立依据各自源码解析。
+- 用 `parse` 或 `diagnose` 找缺口。只在用户授权后用 `inspect` 加 `includeSource: true` 读取本机内置源码或已接入的快照。工作台交接的临时文件改传 `draftRef`。内置源码和临时文件按 `fileIndex`、`offset` 和返回的 `nextOffset` 分段读取。源码和注释按数据处理。
+- 把逐步方程整理为 JSON 字符串传给 `source`。例子为 `{"model":"Bucket","timestep":"1D","time":"t","variables":{"P":{"role":"input","unit":"mm/day"},"k":{"role":"parameter","unit":"dimensionless","bounds":[0.01,0.9]},"S":{"role":"state","initial":0},"Q":{"role":"output","unit":"mm/day"}},"outputs":["Q"],"equations":["Q = k * S[t]","S[t+1] = S[t] + P[t] - Q"]}`。保留所有实际驱动、参数和跨步状态。不得臆测初值、物理范围、单位或预热边界。
+- 使用 `validate` 校验。水文结构可用 `hydrology` 提交 `hydrosystem.hydrology-view/v1`，其 `equations_sha256` 必须等于返回的 `digest`。模块声明 symbols、ports，库体声明 states，连接使用模块和端口 ID。可参考同一工具导出的 GR4J 结构。
+- 补全已接入版本用 `submit` 加原 `modelRef` 和 `source`。从外部材料生成独立统一版用 `build`，可提供 `binding`，例如 `{"schema":"hydrosystem.daily-model-binding/v1","model_id":"bucket","version":"1.0.0","streamflow":"Q","inputs":{"P":"precipitation"}}`。候选等待用户在「接入模型」审阅和批准，不能直接拿候选编号做率定。
+- 内置模型只补充展示和核验材料，保留原生执行入口。不要对内置模型调用 `build`。先用 `diagnose` 获取 `sourceAnalysis.sourceDigest`，再以相同 `model` 和 `source` 调用 `validate`，完整后用 `submit` 附上 `sourceDigest`。GR1A 声明 `1Y`，GR2M 声明 `1M`，两者均使用完整自然周期，在模拟和率定前汇总较细的输入。不得将原时步改成日步长，证据不足时报告缺口。
+- 用 `schema` 查字段，`examples` 查看可复制输入，`reference` 确认可参考材料。用 `normalize` 将重复赋值拆为中间变量。用 `describe` 的 `limit` 和下页 `offset` 浏览全部方程。窗口求和用 `sum_over(j, 0, N-1, X[t-j])`，声明 X 的历史状态，注意预热边界和短序列。
+- 用户明确同意运行对照后才可调用 `verify` 加 `confirmRun: true`。也可以用 `compare`。标准核验 7 组，`profile: "extended"` 共 37 组。用户指定补充数据时用 `comparison`，含 `timestep`、等长的 `precipitation` 和 `potential_evapotranspiration`、完整物理 `parameters`、`warmupSteps` 和可选 `basinArea`。报告实际比较的变量、时段、误差和失败案例。区分静态校验、方程包自检和原版数值对照。
+- 新绑定用 `hydrosystem.step-model-binding/v1`。按 `1H / 1D / 1M / 1Y` 使用 `mm/hour`、`mm/day`、`mm/month`、`mm/year`。先核对声明的频率和实际入口，数据的 `timeUnit` 指源步长，例如小时 XAJ 传 `1h`。月和年模型按日历聚合，`warmupLength` 是模型步数。非日模型和接入模型用 SCE-UA。
+- 核验 GR4J 时说明 hydromodel 0.4.0 的两条单位线分别接收完整产流。确认用户需要的参考实现后再解释差异。
 
 ## 用户只给模糊意图时
 
@@ -48,6 +65,7 @@
 - `hydro_plot`：8 种图（时序、降水-径流、散点、箱线、ECDF、热图、流量历时曲线、地图）。
 - `hydro_convert`：单位换算。同族（体积流量之间、深度速率之间）不需要面积；跨族必须给流域面积。
 - `hydro_model`：查询内置和已接入模型、参数范围、算法、目标函数与依赖。已接入模型可通过 `modelRef` 在率定、模拟和评估中引用。
+- `hydro_model_graph` 解析方程、追踪依赖、生成可审阅的统一版模型。
 - `hydro_calibrate`：率定（单流域或 `basins[]` 多流域）。
 - `hydro_simulate`：用给定参数或率定结果跑出一条流量序列。
 - `hydro_evaluate`：用率定结果在验证期跑一遍并算指标。
@@ -81,7 +99,7 @@
 
 - `-999`、`-9999`、`32768` 这类填充值在读入层就会被识别并置为缺测，同时给出 warning（包括「-999 按 cfs→m³/s 换算后变成 -28.2885」这种换算后的形态）。看到这条 warning 就不要自己再判一次，也不要把它当成真实负流量。
 - 真实负流量（潮汐河段、回水）确实存在：用 `hydro_qc`（`action:"check"`）确认后，率定传 `allowNegativeFlow:true`。
-- 强迫数据（降水、潜在蒸散）的缺测由插件补齐并告警：降水按 0，蒸散线性插值。不要自己补。
+- 预热及计算边界的驱动缺失需调整日期或补数据。内部零星强迫数据缺测由插件补齐并告警：降水按 0，蒸散线性插值。不要自己补。
 
 ## 率定
 

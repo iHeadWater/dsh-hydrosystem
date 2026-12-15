@@ -1,0 +1,436 @@
+{
+  "schema": "hydrosystem.hydrology-view/v1",
+  "equations_sha256": "40845821b4b73abc0bc242ebf93ff9d364de025acede37067b5e9a80cd0244a5",
+  "modules": [
+    {
+      "id": "rain",
+      "label": "降水 P",
+      "kind": "input",
+      "symbols": [
+        "P"
+      ],
+      "ports": [
+        {
+          "id": "P-out-water",
+          "value": "P",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "pet",
+      "label": "潜在蒸散 E",
+      "kind": "input",
+      "symbols": [
+        "E"
+      ],
+      "ports": [
+        {
+          "id": "E-out-control",
+          "value": "E",
+          "direction": "out",
+          "role": "control"
+        }
+      ]
+    },
+    {
+      "id": "net",
+      "label": "净雨与净蒸散",
+      "kind": "process",
+      "symbols": [
+        "Pdiff",
+        "Pn",
+        "En"
+      ],
+      "ports": [
+        {
+          "id": "P-in-water",
+          "value": "P",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "E-in-control",
+          "value": "E",
+          "direction": "in",
+          "role": "control"
+        },
+        {
+          "id": "Pn-out-water",
+          "value": "Pn",
+          "direction": "out",
+          "role": "water"
+        },
+        {
+          "id": "En-out-control",
+          "value": "En",
+          "direction": "out",
+          "role": "control"
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "label": "产流库",
+      "kind": "store",
+      "symbols": [
+        "Sclip",
+        "Sratio",
+        "TP",
+        "TE",
+        "Ps",
+        "ET",
+        "Su",
+        "PerRatio",
+        "Perc",
+        "S"
+      ],
+      "ports": [
+        {
+          "id": "Pn-in-water",
+          "value": "Pn",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "En-in-control",
+          "value": "En",
+          "direction": "in",
+          "role": "control"
+        },
+        {
+          "id": "Ps-out-control",
+          "value": "Ps",
+          "direction": "out",
+          "role": "control"
+        },
+        {
+          "id": "Perc-out-water",
+          "value": "Perc",
+          "direction": "out",
+          "role": "water"
+        },
+        {
+          "id": "ET-out-water",
+          "value": "ET",
+          "direction": "out",
+          "role": "water"
+        }
+      ],
+      "states": [
+        "S"
+      ]
+    },
+    {
+      "id": "evap",
+      "label": "实际蒸散 ET",
+      "kind": "outlet",
+      "symbols": [
+        "ET"
+      ],
+      "ports": [
+        {
+          "id": "ET-in-water",
+          "value": "ET",
+          "direction": "in",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "effective",
+      "label": "有效雨量",
+      "kind": "process",
+      "symbols": [
+        "Pr"
+      ],
+      "ports": [
+        {
+          "id": "Pn-in-water",
+          "value": "Pn",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Ps-in-control",
+          "value": "Ps",
+          "direction": "in",
+          "role": "control"
+        },
+        {
+          "id": "Perc-in-water",
+          "value": "Perc",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Pr-out-water",
+          "value": "Pr",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "uh1",
+      "label": "单位线 UH1",
+      "kind": "unit_hydrograph",
+      "symbols": [
+        "Age",
+        "Lag1",
+        "Q9"
+      ],
+      "ports": [
+        {
+          "id": "Pr-in-water",
+          "value": "Pr",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Q9-out-water",
+          "value": "Q9",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "uh2",
+      "label": "单位线 UH2",
+      "kind": "unit_hydrograph",
+      "symbols": [
+        "Age",
+        "Lag2",
+        "Q1"
+      ],
+      "ports": [
+        {
+          "id": "Pr-in-water",
+          "value": "Pr",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Q1-out-water",
+          "value": "Q1",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "exchange",
+      "label": "地下水交换 F",
+      "kind": "exchange",
+      "symbols": [
+        "Rclip",
+        "F"
+      ],
+      "ports": [
+        {
+          "id": "R-in-history",
+          "value": "R",
+          "direction": "in",
+          "role": "history"
+        },
+        {
+          "id": "F-out-exchange",
+          "value": "F",
+          "direction": "out",
+          "role": "exchange"
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "label": "汇流库",
+      "kind": "store",
+      "symbols": [
+        "Ru",
+        "Rratio",
+        "QR",
+        "R"
+      ],
+      "ports": [
+        {
+          "id": "Q9-in-water",
+          "value": "Q9",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "R-out-history",
+          "value": "R",
+          "direction": "out",
+          "role": "history"
+        },
+        {
+          "id": "F-in-exchange",
+          "value": "F",
+          "direction": "in",
+          "role": "exchange"
+        },
+        {
+          "id": "QR-out-water",
+          "value": "QR",
+          "direction": "out",
+          "role": "water"
+        }
+      ],
+      "states": [
+        "R"
+      ]
+    },
+    {
+      "id": "direct",
+      "label": "直接出流",
+      "kind": "process",
+      "symbols": [
+        "QD"
+      ],
+      "ports": [
+        {
+          "id": "Q1-in-water",
+          "value": "Q1",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "F-in-exchange",
+          "value": "F",
+          "direction": "in",
+          "role": "exchange"
+        },
+        {
+          "id": "QD-out-water",
+          "value": "QD",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "combine",
+      "label": "两路汇合",
+      "kind": "merge",
+      "symbols": [
+        "Q"
+      ],
+      "ports": [
+        {
+          "id": "QR-in-water",
+          "value": "QR",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "QD-in-water",
+          "value": "QD",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Q-out-water",
+          "value": "Q",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "outlet",
+      "label": "径流 Q",
+      "kind": "outlet",
+      "symbols": [
+        "Q"
+      ],
+      "ports": [
+        {
+          "id": "Q-in-water",
+          "value": "Q",
+          "direction": "in",
+          "role": "water"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "rain.P-out-water",
+      "to": "net.P-in-water"
+    },
+    {
+      "from": "pet.E-out-control",
+      "to": "net.E-in-control"
+    },
+    {
+      "from": "net.Pn-out-water",
+      "to": "production.Pn-in-water"
+    },
+    {
+      "from": "net.En-out-control",
+      "to": "production.En-in-control"
+    },
+    {
+      "from": "net.Pn-out-water",
+      "to": "effective.Pn-in-water"
+    },
+    {
+      "from": "production.Ps-out-control",
+      "to": "effective.Ps-in-control",
+      "label": "扣除蓄入 Ps"
+    },
+    {
+      "from": "production.Perc-out-water",
+      "to": "effective.Perc-in-water"
+    },
+    {
+      "from": "production.ET-out-water",
+      "to": "evap.ET-in-water"
+    },
+    {
+      "from": "effective.Pr-out-water",
+      "to": "uh1.Pr-in-water"
+    },
+    {
+      "from": "effective.Pr-out-water",
+      "to": "uh2.Pr-in-water"
+    },
+    {
+      "from": "uh1.Q9-out-water",
+      "to": "routing.Q9-in-water"
+    },
+    {
+      "from": "uh2.Q1-out-water",
+      "to": "direct.Q1-in-water"
+    },
+    {
+      "from": "routing.R-out-history",
+      "to": "exchange.R-in-history",
+      "label": "上一步 R"
+    },
+    {
+      "from": "exchange.F-out-exchange",
+      "to": "routing.F-in-exchange",
+      "label": "F（正补入、负流出）"
+    },
+    {
+      "from": "exchange.F-out-exchange",
+      "to": "direct.F-in-exchange"
+    },
+    {
+      "from": "routing.QR-out-water",
+      "to": "combine.QR-in-water"
+    },
+    {
+      "from": "direct.QD-out-water",
+      "to": "combine.QD-in-water"
+    },
+    {
+      "from": "combine.Q-out-water",
+      "to": "outlet.Q-in-water"
+    }
+  ]
+}

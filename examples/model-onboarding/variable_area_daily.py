@@ -1,7 +1,7 @@
 """可变产流面积日径流示例，可作为单个 Python 文件导入 DSH 水文工作台。"""
 
 HYDROSYSTEM_MODEL = {
-    "schema_version": "1.0",
+    "schema_version": "1.1",
     "model": {
         "id": "variable-area-daily",
         "name": "可变产流面积日径流",
@@ -10,7 +10,7 @@ HYDROSYSTEM_MODEL = {
         "description": "土壤越湿，降雨直接转成径流的比例越大。产生的径流经过一个线性水库汇流。",
     },
     "execution": {
-        "entrypoint": "model:simulate",
+        "entrypoint": "model:variable_area_daily",
         "runtime": "python",
         "frequency": "1D",
         "deterministic": True,
@@ -31,7 +31,7 @@ HYDROSYSTEM_MODEL = {
 }
 
 
-def simulate(forcing, parameters, basin_attributes):
+def variable_area_daily(forcing, parameters, basin_attributes):
     """从空库开始，返回包括预热段在内的完整日径流序列。"""
     soil_capacity = parameters["soil_capacity"]
     runoff_exponent = parameters["runoff_exponent"]

@@ -1,0 +1,35 @@
+▶ approved two-store source -> graph -> candidate -> real model tools -> artifacts
+  ✖ requested warmup must reject a padded date outside the source series (6553.162375ms)
+  ℹ {"warmup":31,"warnings":["precipitation 有 1 天缺测，已按 0 降水处理（没有记录就不假设下雨）。","potential_evapotranspiration 有 1 天缺测，已按时间线性插值补齐（首尾取最近的有效值）。"],"rows":60}
+✖ approved two-store source -> graph -> candidate -> real model tools -> artifacts (76776.690916ms)
+ℹ {"maxAbs":1.4210854715202004e-14,"original":"model:sha256:e42553461cecb13647388a97d8420e95280d8188cdb18887910c48f8c244cbaa","candidate":"model:sha256:11dd2b99230cd1209ef2a5194f8e64a27139a7e2ac21f04d232c3a326f1ad9ac","artifactId":"graph_review/b001/calibration/two-store-daily-eq-sce_ua-b5249a71","evaluations":78,"bestParams":{"baseflow_fraction":0.26274732901462416,"evap_factor":0.7387328497826733,"percolation_fraction":0.062238716820799025,"soil_capacity":116.19825504476768},"testNSE":0.9999102843130097}
+✔ Agent actions, legacy/Markdown, anonymous formula and safe candidate workflow (55543.465167ms)
+ℹ {"legacy":"model:sha256:f7547b71a5cf1ef3134016dde48823a0e9b36470c9d90f1153e6e9c4c4e2de69","comparison":{"scope":"streamflow","selfCheck":false,"passed":true,"cases":2,"comparedSteps":120,"maxError":0,"checkedAt":"2026-12-13T16:26:35.043Z"},"failedComparison":{"scope":"streamflow","selfCheck":false,"passed":false,"cases":1,"comparedSteps":1,"maxError":1,"timestep":0,"warmup":0,"expected":0,"actual":1,"checkedAt":"2026-12-13T16:26:47.138Z"},"validCandidate":"model:sha256:5dc6f264d1d34cb9a6aeff54d0ed7aee6af99b46abe1434c0b8854c2e97c49c3","diagnostics":["model.py:1: 需要一个逐日循环和明确的径流返回值","ListComp: exact dependencies may be incomplete"]}
+ℹ tests 3
+ℹ suites 0
+ℹ pass 1
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 132384.937416
+
+✖ failing tests:
+
+test at test/model-graph-review/workflow.mjs:185:13
+✖ requested warmup must reject a padded date outside the source series (6553.162375ms)
+  AssertionError [ERR_ASSERTION]: Missing expected rejection.
+      at async TestContext.<anonymous> (file:///Users/lighthope/Projects/dsh-hydrosystem/test/model-graph-review/workflow.mjs:186:7)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async file:///Users/lighthope/Projects/dsh-hydrosystem/test/model-graph-review/workflow.mjs:185:5
+      at async environment (file:///Users/lighthope/Projects/dsh-hydrosystem/test/model-graph-review/workflow.mjs:62:5)
+      at async TestContext.<anonymous> (file:///Users/lighthope/Projects/dsh-hydrosystem/test/model-graph-review/workflow.mjs:128:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: /预热|时段/,
+    operator: 'rejects',
+    diff: 'simple'
+  }

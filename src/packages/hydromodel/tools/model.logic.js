@@ -63,7 +63,7 @@ export async function handleModelAction(args, deps) {
     const external = deps.externalModels ? await deps.externalModels.list() : []
     if (external.length === 0) return result
     return { ...result, models: result.models.concat(external.map((entry) => ({
-      id: entry.id, nParams: entry.nParams, calibratable: entry.calibratable,
+      id: entry.id, timeUnits: entry.timeUnits, nParams: entry.nParams, calibratable: entry.calibratable,
       excludedReason: null, summary: entry.summary, modelRef: entry.modelRef, version: entry.version,
     }))), hints: [...result.hints, '已接入模型用 modelRef 查询、模拟和率定（SCE-UA）。'] }
   }
@@ -95,6 +95,7 @@ function listAction() {
   const models = MODELS.map((entry) => ({
     id: entry.id,
     nParams: entry.nParams,
+    timeUnits: [...entry.timeUnits],
     calibratable: entry.calibratable,
     excludedReason: entry.excludedReason,
     summary: entry.summary,
@@ -109,7 +110,7 @@ function listAction() {
   }))
   const losses = LOSSES.map((entry) => ({ ...entry }))
   const hints = [
-    `${CALIBRATABLE_MODEL_IDS.length} 个内置模型可直接率定；另有 4 个内置模型列出不可率定的原因（excludedReason）。`,
+    `${CALIBRATABLE_MODEL_IDS.length} 个内置模型可直接率定；另有 ${MODELS.length - CALIBRATABLE_MODEL_IDS.length} 个内置模型列出不可率定的原因（excludedReason）。`,
     '不知道选哪个：日值中文流域常用 xaj；想快速试算先用 gr4j（单次模拟约 2ms）。',
     "下一步：hydro_model {action:'describe', model:'<id>'} 看参数范围。",
   ]
@@ -130,7 +131,7 @@ async function describeAction(args, deps) {
     return {
       action: 'describe', model: entry.id, modelRef: entry.modelRef, version: entry.version,
       nParams: entry.nParams, calibratable: true, excludedReason: null, parameters: entry.parameters,
-      warnings: [], hints: ['此版本支持日步长、单流域和 SCE-UA。'],
+      timeUnits: entry.timeUnits, warnings: [], hints: ['此版本支持 ' + entry.frequency + '、单流域和 SCE-UA。'],
     }
   }
   const raw = args.model
@@ -198,11 +199,12 @@ async function describeAction(args, deps) {
     action: 'describe',
     model,
     nParams: parameters.length,
-    calibratable: true,
-    excludedReason: null,
+    timeUnits: [...entry.timeUnits],
+    calibratable: entry.calibratable,
+    excludedReason: entry.excludedReason,
     parameters,
     warnings,
-    hints: [
+    hints: !entry.calibratable ? [entry.summary, '当前不能用日值直接模拟或率定。'] : [
       `参数顺序即上游率定向量的顺序（${parameters.map((item) => item.name).join(' → ')}），插件不做排序。`,
       `默认 SCE-UA 预算：ngs=${defaults.ngs}、rep=${defaults.rep}（必须满足 (2×${parameters.length}+1)×ngs ≤ rep）。`,
     ],

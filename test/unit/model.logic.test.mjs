@@ -93,6 +93,11 @@ describe('hydro_model：契约常量', () => {
     }
     // xaj_slw 的决定性理由：它是唯一输出 m³/s 的模型
     assert.equal(MODELS.find((item) => item.id === 'xaj_slw')?.excludedReason, 'output-unit-m3s')
+    // GR1A/GR2M 是年/月尺度模型，现在支持率定（输出按模型步长汇总），时步各自只有一种
+    assert.equal(MODELS.find((item) => item.id === 'gr1a')?.calibratable, true)
+    assert.deepEqual(MODELS.find((item) => item.id === 'gr1a')?.timeUnits, ['1Y'])
+    assert.equal(MODELS.find((item) => item.id === 'gr2m')?.calibratable, true)
+    assert.deepEqual(MODELS.find((item) => item.id === 'gr2m')?.timeUnits, ['1M'])
   })
 
   test('TC-15-03 参数个数与上游一致；三种算法、六个目标函数', () => {

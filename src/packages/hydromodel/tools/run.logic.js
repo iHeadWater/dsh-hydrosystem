@@ -12,6 +12,8 @@ import { createHash } from 'node:crypto'
 import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 
 import { ERROR_CODES, HydroToolError } from '../../../bridge/errors.js'
+import { modelFrequency, warmupDefault, depthUnit, calendarError, minimumDays, supportsSource } from '../clock.js'
+import { TIME_UNITS } from '../../../data/readers.js'
 import {
   CALIBRATABLE_MODEL_IDS,
   ALGORITHMS,
@@ -33,9 +35,15 @@ export const SIMULATE_KIND = 'series'
 
 const DEFAULT_LOSS = 'NSE'
 const DEFAULT_ALGORITHM = 'SCE_UA'
-const DEFAULT_WARMUP = 365
-const MIN_TRAIN_DAYS = 365
-const MIN_TEST_DAYS = 30
+function runStep(model, external, source, ...periods) {
+  const step = modelFrequency(model, external, source)
+  if (source && !supportsSource(step, source)) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '数据步长不能生成 ' + step + ' 的完整输入。')
+  for (const period of periods) {
+    const error = calendarError(period, step)
+    if (error) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, error)
+  }
+  return step
+}
 const DEFAULT_METRICS = ['NSE', 'KGE', 'RMSE']
 const SUPPORTED_METRICS = ['NSE', 'KGE', 'RMSE', 'Bias', 'ubRMSE', 'Corr', 'R2', 'FHV', 'FLV']
 const ALGORITHM_IDS = ALGORITHMS.map((item) => item.id)
@@ -400,13 +408,15 @@ async function calibrateOne(basinId, input, deps) {
   report('reading')
   const { model, external } = await resolveRunModel(input, deps)
   const algorithm = input?.algorithm === undefined ? DEFAULT_ALGORITHM : readEnum(input.algorithm, 'algorithm', ALGORITHM_IDS)
-  if (external && (algorithm !== 'SCE_UA' || input.paramRangeFile !== undefined)) {
-    throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '接入模型使用 SCE-UA，参数范围请通过 paramRanges 调整。')
+  const step = runStep(model, external, input.timeUnit, input.trainPeriod, input.testPeriod)
+  const [MIN_TRAIN_DAYS, MIN_TEST_DAYS] = minimumDays(step)
+  if ((external || step !== '1D') && (algorithm !== 'SCE_UA' || input.paramRangeFile !== undefined)) {
+    throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '接入模型与非日步长模型使用 SCE-UA，参数范围请通过 paramRanges 调整。')
   }
   const loss = input?.loss === undefined ? DEFAULT_LOSS : readEnum(input.loss, 'loss', LOSSES.map((item) => item.id))
   const trainPeriod = readPeriod(input?.trainPeriod, 'trainPeriod')
   const testPeriod = readPeriod(input?.testPeriod, 'testPeriod')
-  const warmupLength = positiveInteger(input?.warmupLength, 'warmupLength', external?.warmupSteps ?? DEFAULT_WARMUP, 0)
+  const warmupLength = positiveInteger(input?.warmupLength, 'warmupLength', external?.warmupSteps ?? warmupDefault(step), 0)
   const trainDays = daysBetween(trainPeriod[0], trainPeriod[1])
   const testDays = daysBetween(testPeriod[0], testPeriod[1])
   if (trainDays < MIN_TRAIN_DAYS) {
@@ -492,6 +502,7 @@ async function calibrateOne(basinId, input, deps) {
     throw new HydroToolError(ERROR_CODES.INVALID_INPUT, 'paramRangeFile 不能是空字符串。')
   }
   const paramRanges = readParamRanges(input?.paramRanges)
+  const timeUnit = input?.timeUnit === undefined ? null : readEnum(input.timeUnit, 'timeUnit', TIME_UNITS)
 
   await assertReady(deps)
   const { python, script } = wiring(deps)
@@ -510,6 +521,7 @@ async function calibrateOne(basinId, input, deps) {
     reader: dataset.reader,
     uri: dataset.uri,
     timeUnits: dataset.timeUnits,
+    ...(timeUnit === null ? {} : { timeUnit }),
     qc: input?.qc !== false,
     metrics: SUPPORTED_METRICS,
   }
@@ -525,6 +537,7 @@ async function calibrateOne(basinId, input, deps) {
   }
 
   const storeParams = {
+    clockVersion: 2, modelFrequency: step,
     dataset: dataset.id,
     basinId,
     model,
@@ -538,6 +551,7 @@ async function calibrateOne(basinId, input, deps) {
     algorithmParams,
     paramRangeFileSha256: paramRangeFile === null ? null : await hashFile(paramRangeFile, deps.io),
     datasetRecordUpdatedAt: dataset.updatedAt,
+    ...(timeUnit === null ? {} : { timeUnit }),
   }
   // 只在真的给了覆盖范围时才进键：否则老产物（键里没有这个字段）全部失配，
   // 用户每次都会"重新率定"，等于把复用关掉。
@@ -749,7 +763,7 @@ const STORE_FIELD_LABELS = {
   model: '模型',
   algorithm: '算法',
   loss: '目标函数',
-  warmupLength: '预热天数',
+  warmupLength: '预热步数',
   trainPeriod: '训练期',
   testPeriod: '测试期',
   qc: '是否先质检',
@@ -979,7 +993,7 @@ export function readParallel(raw) {
  * 两者同时给是**错误**而不是"合并"——用户很可能以为 basinId 会追加进去，
  * 结果发现少了/多了流域，比报错难查得多。
  */
-export function readBasins(input) {
+export function readBasins(input, limit = MAX_BATCH_BASINS) {
   const hasList = input?.basins !== undefined && input?.basins !== null
   const hasSingle = input?.basinId !== undefined && input?.basinId !== null && String(input.basinId).trim() !== ''
   if (hasList && hasSingle) {
@@ -1000,26 +1014,26 @@ export function readBasins(input) {
   if (!Array.isArray(input.basins)) {
     throw new HydroToolError(ERROR_CODES.INVALID_INPUT, 'basins 必须是流域 id 的数组。')
   }
-  /** @type {string[]} */
-  const seen = []
+  /** @type {Set<string>} */
+  const seen = new Set()
   for (const item of input.basins) {
     const id = String(item ?? '').trim()
     if (id === '') {
       throw new HydroToolError(ERROR_CODES.INVALID_INPUT, 'basins 里不能有空字符串。')
     }
-    if (!seen.includes(id)) seen.push(id)
+    seen.add(id)
   }
-  if (seen.length === 0) {
+  if (seen.size === 0) {
     throw new HydroToolError(ERROR_CODES.INVALID_INPUT, 'basins 不能是空数组。')
   }
-  if (seen.length > MAX_BATCH_BASINS) {
+  if (seen.size > limit) {
     throw new HydroToolError(
       ERROR_CODES.INVALID_INPUT,
-      `一次最多 ${MAX_BATCH_BASINS} 个流域（收到 ${seen.length} 个），请分批跑。`,
-      { details: { hint: '一个调用跑几十个流域会挂很久；分成几批更容易定位失败的那一个。' } },
+      `一次最多 ${limit} 个流域（收到 ${seen.size} 个），请分批跑。`,
+      { details: { hint: '大批量可用 hydro_calibrate 的 action:"submit" 提交后台任务。' } },
     )
   }
-  return seen
+  return [...seen]
 }
 
 /**
@@ -1109,7 +1123,7 @@ function batchItemCancelled(basinId) {
     reused: false,
     warnings: [],
     hints: [],
-    error: { code: ERROR_CODES.INTERNAL, message: '率定已取消，这个流域没有起跑。', cancelled: true },
+    error: { code: ERROR_CODES.INTERNAL, message: '任务已取消，这个流域未完成率定。', cancelled: true },
   }
 }
 
@@ -1146,10 +1160,34 @@ export async function handleCalibrateBatch(input, deps) {
       return batchItemFromError(basinId, error)
     }
   }, deps.signal)
-  const finishedAt = typeof deps.now === 'function' ? deps.now() : Date.now()
   // runWithLimit 取消后不再取新任务，未排到的槽位是空洞 → 补成「已取消」。
   // 用 Array.from 而非 .map：稀疏数组的 .map 会跳过空洞，留下 undefined。
   const items = Array.from({ length: basins.length }, (_, index) => results[index] ?? batchItemCancelled(basins[index]))
+  return summarizeCalibration(items, workers, parallel, startedAt, deps)
+}
+
+/** 按批执行一个后台任务，已完成的批次可在任务结束前查看。 */
+export async function handleCalibrationQueue(input, deps, onBatch) {
+  const basins = readBasins(input, Infinity)
+  const parallel = readParallel(input?.parallel)
+  const startedAt = typeof deps.now === 'function' ? deps.now() : Date.now()
+  // 接入模型复用单流域执行约束，在队列里逐个运行。
+  const batchSize = input.modelRef === undefined ? MAX_BATCH_BASINS : 1
+  const items = []
+  let workers = 0
+  for (let offset = 0; offset < basins.length && !deps.signal?.aborted; offset += batchSize) {
+    const batch = await handleCalibrateBatch({ ...input, basins: basins.slice(offset, offset + batchSize) }, deps)
+    items.push(...batch.items)
+    workers = Math.max(workers, batch.workers)
+    const result = summarizeCalibration([...items], workers, parallel, startedAt, deps)
+    await onBatch(result, batch.items)
+  }
+  for (const basinId of basins.slice(items.length)) items.push(batchItemCancelled(basinId))
+  return summarizeCalibration(items, workers, parallel, startedAt, deps)
+}
+
+function summarizeCalibration(items, workers, parallel, startedAt, deps) {
+  const finishedAt = typeof deps.now === 'function' ? deps.now() : Date.now()
   const cancelled = deps.signal?.aborted === true
   const succeeded = items.filter((item) => item.ok).length
   const cancelledCount = items.filter((item) => item.state === 'cancelled').length
@@ -1168,7 +1206,7 @@ export async function handleCalibrateBatch(input, deps) {
     parallel: parallel === 'auto' ? `auto(${workers})` : String(parallel),
     items,
     summary: {
-      requested: basins.length,
+    requested: items.length,
       succeeded,
       failed,
       cancelled: cancelledCount,
@@ -1203,7 +1241,7 @@ export async function handleSimulate(input, deps, options = {}) {
   if (basinId === '') {
     throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '缺少参数 basinId（要模拟的流域 id）。')
   }
-  const unit = input?.unit === undefined ? 'mm/d' : readEnum(input.unit, 'unit', ['mm/d', 'm^3/s'])
+
 
   const parameters = isPlainObject(input?.parameters) ? { ...input.parameters } : null
   const fromCalibration = fromCalibrationInput
@@ -1219,12 +1257,21 @@ export async function handleSimulate(input, deps, options = {}) {
     throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '所选快照与率定产物里的模型版本不一致。')
   }
   const { model, external } = await resolveRunModel({ ...input, modelRef: recovered?.modelRef ?? input.modelRef }, deps)
-  const warmupFallback = external ? recovered?.warmupWindow?.requested ?? external.warmupSteps : DEFAULT_WARMUP
+  const timeUnit = input.timeUnit !== undefined ? readEnum(input.timeUnit, 'timeUnit', TIME_UNITS)
+    : TIME_UNITS.includes(recovered?.requestedTimeUnit) ? recovered.requestedTimeUnit : null
+  const step = runStep(model, external, timeUnit, period)
+  if (recovered?.requestedTimeUnit && recovered.requestedTimeUnit !== timeUnit) {
+    throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '请选择率定时使用的数据步长。')
+  }
+  const unit = input.unit === undefined ? depthUnit(step) : readEnum(input.unit, 'unit', [depthUnit(step), 'm^3/s'])
+  const warmupFallback = Number.isSafeInteger(recovered?.warmupWindow?.requested)
+    ? recovered.warmupWindow.requested : external?.warmupSteps ?? warmupDefault(step)
   const warmupLength = positiveInteger(input?.warmupLength, 'warmupLength', warmupFallback, 0)
 
   await assertReady(deps)
   const { python, script } = wiring(deps)
   const dataset = await resolveDataset(deps, input?.dataset)
+
 
   // 指标清单必须进请求体与复用键：否则「只算 3 个指标」的产物会被「要 9 个指标」
   // 的调用直接复用，返回里剩下 6 项全是 null（真机踩过）。
@@ -1238,6 +1285,7 @@ export async function handleSimulate(input, deps, options = {}) {
     reader: dataset.reader,
     uri: dataset.uri,
     timeUnits: dataset.timeUnits,
+    ...(timeUnit === null ? {} : { timeUnit }),
     unit,
     metrics,
   }
@@ -1253,7 +1301,9 @@ export async function handleSimulate(input, deps, options = {}) {
 
   const artifacts = deps.artifacts
   const storeParams = {
+    clockVersion: 2, modelFrequency: step,
     dataset: dataset.id, basinId, model, period, warmupLength, unit, parameters, fromCalibration, metrics,
+    ...(timeUnit === null ? {} : { timeUnit }),
   }
   if (external) {
     storeParams.modelRef = external.modelRef
@@ -1461,7 +1511,7 @@ export const CALIBRATE_DESCRIPTION = [
   '用户说"率定一下这个流域""调参""哪个参数组合最好"时用它。',
   '典型流程：hydro_model list/describe 选模型 → 本工具率定 → hydro_evaluate 在验证期评估。',
   '- 数据从已登记的数据集读（dataset + basinId），不需要先导出文件。',
-  '- 训练期与测试期都要给：训练期 ≥365 天，测试期 ≥30 天且晚于训练期。',
+  '- 训练期与测试期都要给：日和小时模型训练期 ≥365 天，测试期 ≥30 天。月、年模型按整月或整年，训练至少 12 个月或 2 年。非日模型只用 SCE-UA。',
   '- 模型族都没有积雪模块：雪主导流域（frac_snow 高）的 NSE 会天然很低。先用 hydro_catalog {action:"attributes", variables:["frac_snow"]} 看一眼，别把模型能力边界当成率定失败。',
   '- 喀斯特、大裂隙或强地下蓄水的流域（退水极慢、基流占比高）同样拟合不上：这类流域需要能表达地下水库的模型。判断办法是先拿一份已知不错的模拟序列用 hydro_diagnose 算一遍作对照，再决定是换流域还是换模型。',
   '- algorithm 默认 SCE_UA（稳健）；GA 需要额外依赖；scipy 更快但容易陷局部极值。',
@@ -1480,7 +1530,7 @@ export const SIMULATE_DESCRIPTION = [
   '用给定参数（或率定结果）在指定时段跑一遍水文模型，得到模拟流量序列。',
   '用户说"用这组参数跑一下""看看模拟过程线""换成验证期模拟"时用它。',
   '- parameters 与 fromCalibration 二选一：前者临时试算，后者接率定产物。',
-  '- unit 默认 mm/d（径流深）；要 m³/s 时给 basinArea。',
+  '- unit 默认对应模型步长的径流深；要 m³/s 时给 basinArea。',
   '- 结果序列超过 200 点只落产物、不回显逐点值（避免把响应撑爆）。',
   RUN_DESCRIPTION_TAIL,
 ].join('\n')

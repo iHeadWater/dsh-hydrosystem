@@ -1,7 +1,7 @@
 """双水库日径流示例，可作为单个 Python 文件导入 DSH 水文工作台。"""
 
 HYDROSYSTEM_MODEL = {
-    "schema_version": "1.0",
+    "schema_version": "1.1",
     "model": {
         "id": "two-store-daily",
         "name": "双水库日径流",
@@ -10,7 +10,7 @@ HYDROSYSTEM_MODEL = {
         "description": "降雨补给土壤水库，超出容量的水量形成快流，土壤向地下水库渗漏并形成基流。",
     },
     "execution": {
-        "entrypoint": "model:simulate",
+        "entrypoint": "model:two_store_daily",
         "runtime": "python",
         "frequency": "1D",
         "deterministic": True,
@@ -32,7 +32,7 @@ HYDROSYSTEM_MODEL = {
 }
 
 
-def simulate(forcing, parameters, basin_attributes):
+def two_store_daily(forcing, parameters, basin_attributes):
     """两库从空库开始，返回包含预热段的完整日径流序列。"""
     soil_capacity = parameters["soil_capacity"]
     evap_factor = parameters["evap_factor"]

@@ -1,11 +1,15 @@
 // @ts-check
+import { graphDiagnosis, graphError } from './graph-diagnosis.js'
 import { graphGuide, catalog } from './graph-guide.js'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { ERROR_CODES, HydroToolError } from '../../../bridge/errors.js'
 import { MODELS } from '../models.js'
 
-export const ACTIONS = ['capabilities', 'schema', 'examples', 'reference', 'normalize', 'compare', 'inspect', 'parse', 'describe', 'convert', 'diagnose', 'submit', 'validate', 'verify', 'export', 'build']
+export const ACTIONS = ['plan', 'capabilities', 'schema', 'examples', 'reference', 'normalize', 'compare', 'inspect', 'parse', 'describe', 'convert', 'diagnose', 'submit', 'validate', 'verify', 'export', 'build']
+// Advertise only actions supported by the running panel service. A reloaded
+// client can outlive the server module that registered its HTTP routes.
+const panelActions = Object.freeze(['plan', 'parse', 'verify', 'export', 'build', 'sources'])
 const invalid = message => { throw new HydroToolError(ERROR_CODES.INVALID_INPUT, message) }
 const builtins = new Set(MODELS.map(({ id }) => id))
 const CACHE_VERSION = 3
@@ -49,22 +53,43 @@ export function createGraphService({ config, io, externalModels, run }) {
     }
   }
 
-  async function perform(args, panel, key) {
+  async function withLock(file, callback) {
+    if (!io.fs.lock) return callback()
+    await io.fs.mkdir(root)
+    const path = file + '.lock'
+    let lock = await io.fs.lock(path)
+    if (!lock.acquired && lock.mtimeMs && Date.now() - lock.mtimeMs > 300000) {
+      await io.fs.rm(path)
+      lock = await io.fs.lock(path)
+    }
+    if (!lock.acquired) invalid('模型记录正在其他窗口更新，请稍后刷新。')
+    try { return await callback() } finally { await lock.release() }
+  }
+
+  async function perform(args, panel, key, readOnly = false) {
     const { model, modelRef, action, source, sourceFormat, metadata, hydrology, binding, target } = args
     const file = root && key && join(root, key + '.json')
     const cached = await read(file)
-    async function publish(value) {
-      const current = await read(file)
-      if ((current?.revision ?? current?.digest) !== (cached?.revision ?? cached?.digest)) {
-        invalid('其他窗口已更新解析记录，请刷新后再操作。')
-      }
-      await write(file, { ...value, revision: randomUUID() })
+    async function publish(value, evidence) {
+      return withLock(file, async () => {
+        const current = await read(file)
+        if ((current?.revision ?? current?.digest) !== (cached?.revision ?? cached?.digest)) {
+          invalid('其他窗口已更新解析记录，请刷新后再操作。')
+        }
+        if (evidence) await write(evidence, value.verified)
+        await write(file, { ...value, revision: randomUUID() })
+      })
     }
     // Old daily-loop graphs and external checks without a recorded origin
     // can both contain results from before aliases became states.
     const compatible = cached?.version === CACHE_VERSION || cached?.version === 2 ||
       (cached?.version === 1 && (!modelRef || (cached.origin && cached.origin !== 'daily-loop')))
     const saved = compatible ? cached : null
+    if (panel && key && ['sources', 'build', 'verify'].includes(action) &&
+        ((args.expectedDigest !== undefined && args.expectedDigest !== saved?.digest) ||
+         (args.expectedCheckKey !== undefined && args.expectedCheckKey !== saved?.checkKey))) {
+      invalid('解析材料已更新，请刷新后再操作。')
+    }
     const request = { action, op: 'modelGraph' }
     if (panel && action === 'parse') request.presentation = true
     if (modelRef) {
@@ -76,9 +101,18 @@ export function createGraphService({ config, io, externalModels, run }) {
       }
       if (panel && action === 'parse' && args.declaration) request.declaration = args.declaration
       if (!panel && action === 'inspect' && args.includeSource === true) {
-        return { modelRef, ...request.bundle, entrypoint: entry.entrypoint ?? 'model:simulate' }
+        if (args.fileIndex === undefined && args.offset === undefined && entry.source.length + entry.manifest.length <= 12000) {
+          return { modelRef, ...request.bundle, entrypoint: entry.entrypoint ?? 'model:simulate' }
+        }
+        const fileIndex = args.fileIndex ?? 0
+        const offset = args.offset ?? 0
+        if (![0, 1].includes(fileIndex) || !Number.isSafeInteger(offset) || offset < 0) invalid('文件序号或起始位置无效。')
+        const files = ['model.py', 'model.yaml']
+        const content = fileIndex === 0 ? entry.source : entry.manifest
+        return { modelRef, files, fileIndex, name: files[fileIndex], offset, entrypoint: entry.entrypoint ?? 'model:simulate',
+          text: content.slice(offset, offset + 12000), nextOffset: offset + 12000 < content.length ? offset + 12000 : null }
       }
-      if (saved?.modelRef === modelRef && saved.material) request.material = saved.material
+      if (saved?.modelRef === modelRef && saved.material && (saved.version === CACHE_VERSION || saved.origin !== 'daily-loop')) request.material = saved.material
     } else if (model) {
       request.model = model
       request.timeUnits = MODELS.find(item => item.id === model)?.timeUnits
@@ -91,6 +125,7 @@ export function createGraphService({ config, io, externalModels, run }) {
         return (await run(request)).data
       }
     }
+    if (source === undefined && binding !== undefined) invalid('请同时传入方程 source 和运行绑定 binding。')
     if (source !== undefined) {
       if (typeof source !== 'string' || !source.trim() || Buffer.byteLength(source) > 1024 * 1024) invalid('请提交不超过 1 MiB 的方程文本。')
       if ((model || modelRef) && !['submit', 'validate'].includes(action)) invalid('仅 validate 或 submit 可以将材料与模型关联。')
@@ -105,13 +140,14 @@ export function createGraphService({ config, io, externalModels, run }) {
     }
     if (action === 'convert' || action === 'export') Object.assign(request, { action: 'export', target })
     if (action === 'build' && saved?.verified?.passed === false) invalid('本次核验有差异，请先修正方程并重新核验。')
-    if (panel && key && ['build', 'verify'].includes(action) && args.expectedDigest !== undefined &&
-        args.expectedDigest !== saved?.digest) invalid('解析材料已更新，请刷新后再操作。')
     const result = (await run(request)).data
-    if (result.status === 'partial') return modelRef === undefined ? result : { ...result, modelRef }
+    const entry = MODELS.find(item => item.id === model)
+    if (result.status === 'partial') {
+      return { ...result, ...(modelRef && { modelRef }), diagnosis: graphDiagnosis(result, entry) }
+    }
     if (request.action === 'export') return result
     const evidenceFile = file && result.checkKey && join(root, 'check-' + key + '-' + result.checkKey + '.json')
-    const same = saved?.checkKey ? saved.checkKey === result.checkKey : saved?.digest === result.digest
+    const same = saved?.checkKey ? saved.checkKey === result.checkKey : !!saved && (saved.digest === result.digest || (result.legacyDigest && saved.digest === result.legacyDigest))
     const prior = await read(evidenceFile) ?? (same && (saved?.version === CACHE_VERSION || saved?.verified?.passed === false) ? saved?.verified : undefined)
     if (action === 'build' && prior?.passed === false) invalid('此版本已有失败记录，请修正方程后重新核验。')
     if (action === 'build') {
@@ -124,7 +160,7 @@ export function createGraphService({ config, io, externalModels, run }) {
         await publish({ ...saved, unified })
       }
       // Save pending bundles separately. Only model-approve can publish executable code.
-      if (root && (!panel || result.declaration)) {
+      if (root && (!panel || result.declaration || modelRef)) {
         const destination = join(root, 'candidate-' + candidate.modelRef.slice(13) + '.json')
         const inline = panel && !!modelRef
         if (!inline || !await read(destination)) {
@@ -134,31 +170,31 @@ export function createGraphService({ config, io, externalModels, run }) {
       return { candidate, ...(panel || args.includeSource === true ? result : {}), status: 'pending_approval' }
     }
     if (action === 'verify') {
-      const { digest, identity, checkKey, ...summary } = result
+      const { digest, identity, checkKey, hydrologyReady, diagramIssue, ...summary } = result
       const verified = { ...summary, checkedAt: new Date().toISOString() }
       if (prior?.passed === false && verified.passed && ((prior.scenario === 'user' && prior.inputDigest !== verified.inputDigest) || (prior.profile === 'extended' && verified.profile !== 'extended'))) {
         invalid('本次通过未覆盖之前的失败样例。请修正方程或使用完整的对照配置。')
       }
-      if (evidenceFile) await write(evidenceFile, verified)
-      await publish({ ...saved, digest, checkKey, identity, modelRef, version: CACHE_VERSION, verified })
-      return verified
+      await publish({ ...saved, digest, checkKey, identity, modelRef, version: CACHE_VERSION, verified, hydrologyReady, diagramIssue }, evidenceFile)
+      return { ...verified, diagnosis: graphDiagnosis({ identity, verified, canVerify: true,
+        view: { hydrology: hydrologyReady, diagnostic: diagramIssue } }, entry) }
     }
     // DSH snapshots the result before rendering, so omit absent JSON fields.
     const { view, material, ...report } = result
     if (file && (source === undefined || action === 'submit')) {
       if (prior && result.identity?.matched !== false) {
         report.verified = prior
-        if (evidenceFile && saved?.version !== CACHE_VERSION) await write(evidenceFile, prior)
       }
-      if (action === 'submit' || request.declaration || !saved?.material || saved?.digest !== result.digest ||
-          saved?.version !== CACHE_VERSION || !same || saved?.identity?.matched !== result.identity?.matched) {
+      if (!readOnly && (action === 'submit' || request.declaration || !saved?.material || saved?.digest !== result.digest ||
+          saved?.version !== CACHE_VERSION || !same || saved?.identity?.matched !== result.identity?.matched)) {
         if (saved?.material && !same && saved.checkKey) {
           await write(join(root, 'revision-' + key + '-' + saved.checkKey + '.json'), saved)
         }
         const paired = same && saved?.unified ? { unified: saved.unified } : {}
-        await publish({ ...report, ...paired, version: CACHE_VERSION, modelRef, material })
+        await publish({ ...report, ...paired, hydrologyReady: !!view.hydrology, diagramIssue: view.diagnostic ?? null, version: CACHE_VERSION, modelRef, material }, prior && report.verified && evidenceFile)
       }
     }
+    report.diagnosis = graphDiagnosis({ ...report, view }, entry)
     if (panel) return { ...report, view, hasUnified: !!saved?.unified && same }
     const brief = {
       ...report,
@@ -172,11 +208,50 @@ export function createGraphService({ config, io, externalModels, run }) {
     if (action !== 'describe') return brief
     const matches = view.equations.filter(eq => (!args.parameter || eq.external.includes(args.parameter)) &&
       (!args.equation || args.equation === eq.name))
-    return { ...brief, variables: view.variables, ...(view.hydrology && { connections: view.hydrology.edges }),
-      equations: matches.map(({ math, root, ...eq }) => eq) }
+    const offset = args.offset ?? 0
+    const limit = args.limit ?? 50
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) invalid('offset 应为非负整数，limit 应为 1 至 100 的整数。')
+    return { ...brief, total: matches.length, offset, nextOffset: offset + limit < matches.length ? offset + limit : null, variables: view.variables, ...(view.hydrology && { connections: view.hydrology.edges }),
+      equations: matches.slice(offset, offset + limit).map(({ math, root, ...eq }) => eq) }
+  }
+
+  // Read current source digests, including cached supplements. Never submit,
+  // invoke a model, create a conversation or change an existing record here.
+  async function plan() {
+    const items = []
+    for (const entry of MODELS.filter(row => row.calibratable && !catalog.includes(row.id))) {
+      const model = entry.id
+      const item = { model, timeUnits: entry.timeUnits }
+      try {
+        const result = await perform({ action: 'diagnose', model }, false, model, true)
+        const d = result.diagnosis
+        items.push({ ...item, pending: !d.equationsReady && d.canAskAgent, equationsReady: d.equationsReady,
+          state: d.state, label: d.label, reason: d.reason, nextStep: d.nextStep, issues: d.issues,
+          entrypoint: result.entrypoint ?? null, sourceDigest: result.sourceAnalysis?.sourceDigest ?? null })
+      } catch (error) {
+        const d = graphError(error).details.diagnosis
+        items.push({ ...item, pending: false, equationsReady: false, state: d.state, label: d.label, reason: d.reason, nextStep: d.nextStep, issues: [d] })
+      }
+    }
+    return { action: 'plan', catalog: [...catalog], pending: items.filter(item => item.pending).map(item => item.model),
+      items, instructions: '仅处理 pending 中获授权的模型。每个模型先 diagnose，再经授权 inspect。使用原时步，validate 后附当前 sourceDigest 提交。不得运行或替换内置模型。' }
   }
 
   async function handle(args, panel = false) {
+    try {
+      return await dispatch(args, panel)
+    } catch (error) {
+      const failure = graphError(error)
+      if (args?.action === 'diagnose') {
+        const diagnosis = failure.details.diagnosis
+        return { status: 'error', code: failure.code, diagnostics: [failure.message],
+          diagnosis: { ...diagnosis, canAskAgent: false, equationsReady: false, issues: [diagnosis] } }
+      }
+      throw failure
+    }
+  }
+
+  async function dispatch(args, panel) {
     const { action, model, modelRef } = args
     if (panel && action === 'handoff') return handoff(args.files)
     if (args.draftRef !== undefined) {
@@ -204,10 +279,17 @@ export function createGraphService({ config, io, externalModels, run }) {
       if (!data) invalid('找不到候选模型。')
       return data
     }
-    if (panel ? !['parse', 'verify', 'export', 'build', 'sources'].includes(action) : !ACTIONS.includes(action)) invalid('不支持此解析操作。')
+    if (panel ? !panelActions.includes(action) : !ACTIONS.includes(action)) {
+      invalid(panel ? '当前插件后台未提供该模型操作。请在 DSH 插件管理中重新加载水文插件，再打开工作台。' : '不支持此解析操作。')
+    }
     if (model !== undefined && (!builtins.has(model) || modelRef !== undefined)) invalid('请选择一个内置模型 ID 或单个已接入模型的 modelRef。')
     if (modelRef !== undefined && (typeof modelRef !== 'string' || !/^model:sha256:[0-9a-f]{64}$/.test(modelRef))) invalid('请提供完整 modelRef。')
+    if (action === 'plan') {
+      if (model !== undefined || modelRef !== undefined || args.source !== undefined) invalid('plan 用于查看所有待补全的内置模型。单个模型请使用 diagnose。')
+      return plan()
+    }
     if (['capabilities','schema','examples','reference'].includes(action)) return graphGuide(action, MODELS.find(item => item.id === model))
+    if (action === 'build' && modelRef && !panel && !args.source) await handle({ modelRef, action: 'parse' }, true)
     if (action === 'compare') return handle({ ...args, action: 'verify' }, panel)
     if (action === 'normalize') {
       if (args.source === undefined || model || modelRef) invalid('normalize 只接受独立 source，返回规范方程及图摘要。')
@@ -216,8 +298,8 @@ export function createGraphService({ config, io, externalModels, run }) {
     if (action === 'sources' && !modelRef) invalid('请选择已接入的模型版本。')
     if (action === 'build' && model) invalid('内置模型直接用原生入口运行。可用 export 查看方程，或在用户确认后用 verify 核验。')
     const key = modelRef?.slice(13) ?? model
-    if (!key) return perform(args, panel, key)
-    const task = (tasks.get(key) ?? Promise.resolve()).catch(() => {}).then(() => perform(args, panel, key))
+    if (!key) return perform(args, panel, key, action === 'diagnose')
+    const task = (tasks.get(key) ?? Promise.resolve()).catch(() => {}).then(() => perform(args, panel, key, action === 'diagnose'))
     tasks.set(key, task)
     try { return await task } finally { if (tasks.get(key) === task) tasks.delete(key) }
   }
@@ -233,7 +315,7 @@ export function createGraphService({ config, io, externalModels, run }) {
     const { originalRef, expectedDigest, modelRef, trusted } = input
     if (!root || typeof originalRef !== 'string' || !/^model:sha256:[0-9a-f]{64}$/.test(originalRef)) invalid('原版标识无效。')
     const key = originalRef.slice(13)
-    const task = (tasks.get(key) ?? Promise.resolve()).catch(() => {}).then(async () => {
+    const task = (tasks.get(key) ?? Promise.resolve()).catch(() => {}).then(() => withLock(join(root, key + '.json'), async () => {
       await externalModels.get(originalRef)
       const saved = await read(join(root, key + '.json'))
       if (!saved?.unified || saved.modelRef !== originalRef || saved.digest !== expectedDigest ||
@@ -241,7 +323,7 @@ export function createGraphService({ config, io, externalModels, run }) {
         invalid('解析结果已改变或核验有差异，请刷新后重新核对。')
       }
       return externalModels.approve({ modelRef, trusted, files: saved.unified.files })
-    })
+    }))
     tasks.set(key, task)
     try { return await task } finally { if (tasks.get(key) === task) tasks.delete(key) }
   }
@@ -256,5 +338,5 @@ export function createGraphService({ config, io, externalModels, run }) {
     return externalModels.approve(input)
   }
 
-  return { handle, afterApproval, approveUnified, approve }
+  return { handle, afterApproval, approveUnified, approve, panelActions }
 }

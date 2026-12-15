@@ -1,0 +1,478 @@
+{
+  "schema": "hydrosystem.hydrology-view/v1",
+  "equations_sha256": "b44073c43dac34e26bfee66f292578966a3a68cea06e27ecb629297f25f7ac29",
+  "modules": [
+    {
+      "id": "rain",
+      "label": "降水 P",
+      "kind": "input",
+      "symbols": [
+        "P"
+      ],
+      "ports": [
+        {
+          "id": "P-out-water",
+          "value": "P",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "pet",
+      "label": "潜在蒸散 E",
+      "kind": "input",
+      "symbols": [
+        "E"
+      ],
+      "ports": [
+        {
+          "id": "E-out-control",
+          "value": "E",
+          "direction": "out",
+          "role": "control"
+        }
+      ]
+    },
+    {
+      "id": "soil",
+      "label": "三层土壤蓄水与产流",
+      "kind": "store",
+      "symbols": [
+        "Pnow",
+        "PET",
+        "WM",
+        "Wu",
+        "Wl",
+        "Wd",
+        "Wtotal",
+        "Wold",
+        "EU",
+        "Deficit",
+        "ED",
+        "EL",
+        "ET",
+        "Pdiff",
+        "Pe",
+        "Wmax",
+        "SoilCurve",
+        "Rraw",
+        "Runoff",
+        "WuNext",
+        "WdNext",
+        "WlNext",
+        "WU",
+        "WL",
+        "WD"
+      ],
+      "ports": [
+        {
+          "id": "P-in-water",
+          "value": "P",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "E-in-control",
+          "value": "E",
+          "direction": "in",
+          "role": "control"
+        },
+        {
+          "id": "ET-out-water",
+          "value": "ET",
+          "direction": "out",
+          "role": "water"
+        },
+        {
+          "id": "Runoff-out-water",
+          "value": "Runoff",
+          "direction": "out",
+          "role": "water"
+        },
+        {
+          "id": "Pe-out-control",
+          "value": "Pe",
+          "direction": "out",
+          "role": "control"
+        },
+        {
+          "id": "Pe-out-water",
+          "value": "Pe",
+          "direction": "out",
+          "role": "water"
+        }
+      ],
+      "states": [
+        "WU",
+        "WL",
+        "WD"
+      ]
+    },
+    {
+      "id": "evap",
+      "label": "实际蒸散 ET",
+      "kind": "outlet",
+      "symbols": [
+        "ET"
+      ],
+      "ports": [
+        {
+          "id": "ET-in-water",
+          "value": "ET",
+          "direction": "in",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "free",
+      "label": "自由水蓄水",
+      "kind": "store",
+      "symbols": [
+        "KIeff",
+        "KGeff",
+        "Sprev",
+        "FR",
+        "SS",
+        "MS",
+        "AU",
+        "RSraw",
+        "RS",
+        "Free",
+        "RI",
+        "RG",
+        "S"
+      ],
+      "ports": [
+        {
+          "id": "Runoff-in-water",
+          "value": "Runoff",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Pe-in-control",
+          "value": "Pe",
+          "direction": "in",
+          "role": "control"
+        },
+        {
+          "id": "RS-out-water",
+          "value": "RS",
+          "direction": "out",
+          "role": "water"
+        },
+        {
+          "id": "RI-out-water",
+          "value": "RI",
+          "direction": "out",
+          "role": "water"
+        },
+        {
+          "id": "RG-out-water",
+          "value": "RG",
+          "direction": "out",
+          "role": "water"
+        }
+      ],
+      "states": [
+        "S"
+      ]
+    },
+    {
+      "id": "sources",
+      "label": "三水源划分",
+      "kind": "split",
+      "symbols": [
+        "RS",
+        "RI",
+        "RG"
+      ],
+      "ports": [
+        {
+          "id": "RS-in-water",
+          "value": "RS",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "RI-in-water",
+          "value": "RI",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "RG-in-water",
+          "value": "RG",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "RI-out-water",
+          "value": "RI",
+          "direction": "out",
+          "role": "water"
+        },
+        {
+          "id": "RG-out-water",
+          "value": "RG",
+          "direction": "out",
+          "role": "water"
+        },
+        {
+          "id": "RS-out-water",
+          "value": "RS",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "impervious",
+      "label": "不透水区",
+      "kind": "process",
+      "symbols": [
+        "Rim"
+      ],
+      "ports": [
+        {
+          "id": "Pe-in-water",
+          "value": "Pe",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Rim-out-water",
+          "value": "Rim",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "interflow",
+      "label": "壤中流消退",
+      "kind": "linear_reservoir",
+      "symbols": [
+        "QI"
+      ],
+      "ports": [
+        {
+          "id": "RI-in-water",
+          "value": "RI",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "QI-out-water",
+          "value": "QI",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "groundwater",
+      "label": "地下水消退",
+      "kind": "linear_reservoir",
+      "symbols": [
+        "QG"
+      ],
+      "ports": [
+        {
+          "id": "RG-in-water",
+          "value": "RG",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "QG-out-water",
+          "value": "QG",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "combine",
+      "label": "地表产流合并",
+      "kind": "merge",
+      "symbols": [
+        "Surface"
+      ],
+      "ports": [
+        {
+          "id": "RS-in-water",
+          "value": "RS",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Rim-in-water",
+          "value": "Rim",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Surface-out-water",
+          "value": "Surface",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "label": "Gamma 单位线",
+      "kind": "unit_hydrograph",
+      "symbols": [
+        "Age",
+        "Window",
+        "KernelSize",
+        "Alpha",
+        "Scale",
+        "WeightSum",
+        "Routed"
+      ],
+      "ports": [
+        {
+          "id": "Surface-in-water",
+          "value": "Surface",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Routed-out-water",
+          "value": "Routed",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "total",
+      "label": "地表径流、壤中流与地下径流合并",
+      "kind": "merge",
+      "symbols": [
+        "Q"
+      ],
+      "ports": [
+        {
+          "id": "Routed-in-water",
+          "value": "Routed",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "QI-in-water",
+          "value": "QI",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "QG-in-water",
+          "value": "QG",
+          "direction": "in",
+          "role": "water"
+        },
+        {
+          "id": "Q-out-water",
+          "value": "Q",
+          "direction": "out",
+          "role": "water"
+        }
+      ]
+    },
+    {
+      "id": "outlet",
+      "label": "径流 Q",
+      "kind": "outlet",
+      "symbols": [
+        "Q"
+      ],
+      "ports": [
+        {
+          "id": "Q-in-water",
+          "value": "Q",
+          "direction": "in",
+          "role": "water"
+        }
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "rain.P-out-water",
+      "to": "soil.P-in-water"
+    },
+    {
+      "from": "pet.E-out-control",
+      "to": "soil.E-in-control"
+    },
+    {
+      "from": "soil.ET-out-water",
+      "to": "evap.ET-in-water"
+    },
+    {
+      "from": "soil.Runoff-out-water",
+      "to": "free.Runoff-in-water"
+    },
+    {
+      "from": "soil.Pe-out-control",
+      "to": "free.Pe-in-control"
+    },
+    {
+      "from": "soil.Pe-out-water",
+      "to": "impervious.Pe-in-water"
+    },
+    {
+      "from": "free.RS-out-water",
+      "to": "sources.RS-in-water"
+    },
+    {
+      "from": "free.RI-out-water",
+      "to": "sources.RI-in-water"
+    },
+    {
+      "from": "free.RG-out-water",
+      "to": "sources.RG-in-water"
+    },
+    {
+      "from": "sources.RI-out-water",
+      "to": "interflow.RI-in-water"
+    },
+    {
+      "from": "sources.RG-out-water",
+      "to": "groundwater.RG-in-water"
+    },
+    {
+      "from": "sources.RS-out-water",
+      "to": "combine.RS-in-water"
+    },
+    {
+      "from": "impervious.Rim-out-water",
+      "to": "combine.Rim-in-water"
+    },
+    {
+      "from": "combine.Surface-out-water",
+      "to": "routing.Surface-in-water"
+    },
+    {
+      "from": "routing.Routed-out-water",
+      "to": "total.Routed-in-water"
+    },
+    {
+      "from": "interflow.QI-out-water",
+      "to": "total.QI-in-water"
+    },
+    {
+      "from": "groundwater.QG-out-water",
+      "to": "total.QG-in-water"
+    },
+    {
+      "from": "total.Q-out-water",
+      "to": "outlet.Q-in-water"
+    }
+  ]
+}
