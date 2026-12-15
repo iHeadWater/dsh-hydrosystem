@@ -2324,3 +2324,67 @@ test('TC-17-47 登记是确定性直跑：点一下就在面板里登记，只�
   assert.match(failedText, /返回修改/);
   assert.match(failedText, /让 agent 帮我登记/, '失败时才给 agent 出口');
 });
+
+test('模型解析页在英文模式下使用英文界面文案（U4 硬编码中文走 i18n）', async () => {
+  const states = [];
+  const effects = [];
+  const calls = [];
+  let position = 0;
+  const { module } = loadClient({
+    useState(initial) {
+      const index = position++;
+      if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
+      return [states[index], (value) => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+    },
+    useEffect(effect) { effects.push(effect); },
+    async fetch(path, init) {
+      calls.push([path, JSON.parse(init.body)]);
+      return Response.json({ ok: true, graph: {
+        status: 'partial', entrypoint: 'hydromodel.models.gr5j:gr5j', diagnostics: ['缺少产流方程'],
+        sourceAnalysis: { version: '0.4.0', files: ['hydromodel/models/gr5j.py'],
+          calls: [{ caller: 'gr5j', callee: 'routing', file: 'hydromodel/models/gr5j.py', line: 180 }],
+          inputs: ['p_and_e'], nodes: 128, edges: 255, diagnosticCount: 1 },
+      } });
+    },
+  });
+  const app = module.__test;
+  const en = app.translator('en');
+  // 1) 字典层面：键集合一致，en 文案不含中文，原有中文文案保持逐字一致。
+  const { zh, en: enDict } = app.strings;
+  assert.deepEqual(Object.keys(zh).sort(), Object.keys(enDict).sort(), '中英字典键集合必须一致');
+  const cjk = /[\u3400-\u9fff\uF900-\uFAFF]/;
+  assert.deepEqual(Object.keys(enDict).filter((key) => cjk.test(enDict[key])), [], '英文文案里不能残留中文');
+  assert.equal(zh.graphModelAnalysisTitle, '模型解析', '中文标题保持原样');
+  assert.equal(zh.graphEquationPending, '方程待补全', '中文状态保持原样');
+  assert.equal(zh.graphAskAgent, '交给 DSH Agent 解析', '中文按钮保持原样');
+  assert.equal(zh.wizardCalMonthYear, '请选择完整自然月或自然年，包含首日和末日。', '自然月/年提示保持原样');
+  assert.equal(zh.uiListSep, '、', '中文列表分隔符保持原样');
+  assert.equal(enDict.graphModelAnalysisTitle, 'Model analysis');
+  assert.equal(enDict.graphEquationPending, 'Equations incomplete');
+  assert.equal(enDict.uiListSep, ', ');
+
+  // 2) 渲染层面：模型解析组件在 en 下显示英文标签与提示，且 t 已传到各个子块。
+  const pane = app.CalibrationTab({ t: en, catalog: { models: [{ id: 'gr5j', nParams: 5 }], externalModels: [] } });
+  const graph = collect(pane).find((node) => node.type?.name === 'ModelGraph');
+  assert.ok(graph, 'GR5J 应挂载模型解析组件');
+  assert.equal(graph.props.t, en, 'ModelGraph 应拿到 en 翻译函数');
+  const tabStateCount = position;
+  effects.length = 0;
+  graph.type(graph.props);
+  effects[0]();
+  await new Promise(setImmediate);
+  assert.deepEqual(calls, [['/hydrosystem/api/model-graph', { model: 'gr5j', action: 'parse', confirmRun: false }]]);
+  position = tabStateCount;
+  const result = graph.type(graph.props);
+  const text = textOf(result);
+  assert.match(text, /Model analysis/, '标题应为英文');
+  assert.match(text, /Equations incomplete/, '解析状态应为英文');
+  assert.match(text, /No complete model equations yet/, '缺失方程提示应为英文');
+  assert.match(text, /Why is completion needed\?/, '补全说明折叠标题应为英文');
+  assert.match(text, /Source entrypoint and dependencies/, '源码入口折叠标题应为英文');
+  assert.match(text, /View parse log/, '解析记录折叠标题应为英文');
+  assert.match(text, /Let DSH Agent parse/, '交给 Agent 按钮应为英文');
+  assert.ok(collect(result).some((node) => node.type === 'button' && textOf(node).trim() === 'Refresh'), '刷新按钮应为英文');
+  assert.doesNotMatch(text, /模型解析|方程待补全|还没有完整的模型方程|为什么需要补全？|查看解析记录|源码入口与依赖|交给 DSH Agent 解析/,
+    '这些界面文案不应再残留中文（后端诊断原文除外）');
+});

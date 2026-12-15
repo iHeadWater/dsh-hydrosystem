@@ -98,10 +98,10 @@ test('list / datasets / prune 分支输出符合 schema', async () => {
     assert.deepEqual(errors, [], `action=${action} 输出不符合 schema：\n${errors.join('\n')}`)
   }
 })
-test('guide 分支输出符合 schema，且覆盖全部 13 个工具 / 全部 reader', async () => {
+test('guide 分支输出符合 schema，且覆盖全部 14 个工具 / 全部 reader', async () => {
   const value = await handleWorkspaceAction({ action: 'guide' }, createDeps('system'))
   assert.deepEqual(validate(value, outputSchema), [])
-  assert.equal(value.tools.length, 13, 'guide 必须列出全部 13 个工具')
+  assert.equal(value.tools.length, 14, 'guide 必须列出全部 14 个工具')
   assert.ok(value.readers.length >= 38, 'guide 必须覆盖全部 reader 别名')
   // 选择题的选项来源：每个 reader 都得说清能调哪些 action
   for (const entry of value.readers) {

@@ -26,6 +26,7 @@ import { createModelToolDefinition } from '../../src/packages/hydromodel/tools/m
 import { createCalibrateToolDefinition } from '../../src/packages/hydromodel/tools/calibrate.js'
 import { createSimulateToolDefinition } from '../../src/packages/hydromodel/tools/simulate.js'
 import { createEvaluateToolDefinition } from '../../src/packages/hydromodel/tools/evaluate.js'
+import { createModelGraphToolDefinition } from '../../src/packages/hydromodel/tools/model-graph.js'
 
 const deps = { config: {}, io: {}, artifacts: {}, invoke: async () => ({}) }
 
@@ -43,9 +44,10 @@ const FACTORIES = {
   hydro_calibrate: createCalibrateToolDefinition,
   hydro_simulate: createSimulateToolDefinition,
   hydro_evaluate: createEvaluateToolDefinition,
+  hydro_model_graph: () => createModelGraphToolDefinition({ handle: async () => ({}) }),
 }
 
-test('13 个工具的描述都写了「不确定先查 guide」', () => {
+test('14 个工具的描述都写了「不确定先查 guide」', () => {
   for (const [name, factory] of Object.entries(FACTORIES)) {
     const definition = factory(deps)
     assert.ok(
@@ -55,7 +57,7 @@ test('13 个工具的描述都写了「不确定先查 guide」', () => {
   }
 })
 
-test('13 个工具的描述都写了「需要用户拍板就列选项，不要自己猜」', () => {
+test('14 个工具的描述都写了「需要用户拍板就列选项，不要自己猜」', () => {
   for (const [name, factory] of Object.entries(FACTORIES)) {
     const description = factory(deps).description
     assert.match(description, /列给用户选/, `${name} 必须说明把候选项交给用户`)

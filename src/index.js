@@ -125,7 +125,7 @@ export function apply(ctx, config) {
     // 水文知识做成**插件自带的 skill**（specs/16）：
     //   - 目录只占一行（名字 + 一句话描述），正文只在模型判断任务匹配后才加载；
     //   - 绝不写进常驻系统提示，否则用户不用水文时也被这段知识影响（用户明确要求）；
-    //   - `skills` 是可选服务：宿主没有时只 warn，13 个工具照常注册。
+    //   - `skills` 是可选服务：宿主没有时只 warn，14 个工具照常注册。
     // 放在包装配之前注册，卸载时最后释放。
     const skillDisposer = registerSkillProvider(ctx, io.logger)
     if (skillDisposer !== null) disposers.push(skillDisposer)

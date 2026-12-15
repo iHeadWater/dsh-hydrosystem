@@ -1221,7 +1221,7 @@ function summarizeCalibration(items, workers, parallel, startedAt, deps) {
 /**
  * `hydro_calibrate` 的入口：单流域走原路径，多流域走 batch。
  *
- * 单流域保持原样（返回体与以前完全一致），这样 13 个工具的老用法、
+ * 单流域保持原样（返回体与以前完全一致），这样 14 个工具的老用法、
  * 老产物、老测试都不用动——batch 是纯增量能力。
  */
 export async function handleCalibrate(input, deps) {

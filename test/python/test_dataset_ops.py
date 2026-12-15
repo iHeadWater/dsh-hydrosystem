@@ -443,6 +443,7 @@ class OptionalHeavyDependencyTest(unittest.TestCase):
         self.assertIs(details.get('retryable'), True)
 
 
+@unittest.skipUnless(HAVE_DATA_LIBS, '需要 numpy/pandas/xarray（在插件 venv 下才具备）')
 class ReaderInteractionTest(unittest.TestCase):
     """用假 reader 验证"省略 gageIds 要物化"等与上游的交互约定。"""
 
@@ -1007,6 +1008,7 @@ class NoSurpriseDownloadTest(unittest.TestCase):
         self.assertIn('CAMELS-CH', caught.exception.message)
 
 
+@unittest.skipUnless(HAVE_DATA_LIBS, '需要 numpy/pandas/xarray（在插件 venv 下才具备）')
 class SentinelMaskTest(unittest.TestCase):
     """缺测标记必须在读入层摘掉：CAMELS 的 -999 会先被换算成 -28.2885。"""
 

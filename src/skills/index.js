@@ -13,7 +13,7 @@
  *
  * 注册方式是「可选服务」：宿主有 `skills` 服务就注册，没有就留一条 warn 继续跑。
  * 不能把 `'skills'` 写进 `inject`，否则在没有该服务的 profile 里整个插件都不会激活
- * （13 个工具会一起消失），而水文工具本身并不依赖 skill。
+ * （14 个工具会一起消失），而水文工具本身并不依赖 skill。
  *
  * 优先级：宿主给「打包自带的 skill」定的 rank 是 600，而用户与项目的 skill 目录是
  * 100–500。所以用户想改我的理解时，往 `~/.dsh/skills/hydro-expert/SKILL.md` 放一份
@@ -123,7 +123,7 @@ export function registerSkillProvider(ctx, logger) {
 
   if (!skills || typeof skills.registerProvider !== 'function') {
     logger?.warn?.(
-      '未注册水文技能：当前宿主没有 skills 服务。13 个水文工具照常可用，' +
+      '未注册水文技能：当前宿主没有 skills 服务。14 个水文工具照常可用，' +
         '只是模型不会自动看到水文操作手册。',
     )
     return null

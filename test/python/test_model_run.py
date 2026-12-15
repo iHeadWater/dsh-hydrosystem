@@ -46,6 +46,10 @@ def has_scientific_stack():
     return True
 
 
+SKIP_SCIENTIFIC = unittest.skipUnless(
+    has_scientific_stack(), '需要 numpy/pandas/hydromodel（插件 venv 下才具备）')
+
+
 class ModuleHygieneTest(unittest.TestCase):
     def test_top_level_imports_are_lazy(self):
         with open(SCRIPT, "r", encoding="utf-8") as handle:
@@ -286,6 +290,7 @@ class ScientificTest(unittest.TestCase):
             period = self.module._period_from_calibration({"fromCalibration": calibration}, "period")
             self.assertEqual(period, ["2005-01-01", "2005-02-01"])
 
+    @SKIP_SCIENTIFIC
     def test_repeated_fill_value_becomes_missing(self):
         """CAMELS 02235200 的 780 个 -28.2885 是填充值，不是真实流量。"""
         import numpy as np
@@ -300,6 +305,7 @@ class ScientificTest(unittest.TestCase):
         self.assertIn('-999', message)
         self.assertIn('不是真实负流量', message)
 
+    @SKIP_SCIENTIFIC
     def test_generic_repeated_negative_constant_is_fill(self):
         import numpy as np
 
@@ -308,6 +314,7 @@ class ScientificTest(unittest.TestCase):
         self.assertEqual(int(np.isnan(cleaned).sum()), 80)
         self.assertTrue(any('填充值' in item for item in warnings), warnings)
 
+    @SKIP_SCIENTIFIC
     def test_negative_mean_rejected_with_allow_hint(self):
         import numpy as np
 
@@ -317,6 +324,7 @@ class ScientificTest(unittest.TestCase):
         self.assertEqual(boundary.exception.code, 'INVALID_INPUT')
         self.assertIn('allowNegativeFlow', str(boundary.exception.details or boundary.exception))
 
+    @SKIP_SCIENTIFIC
     def test_allow_negative_flow_clips_to_zero(self):
         import numpy as np
 
@@ -325,6 +333,7 @@ class ScientificTest(unittest.TestCase):
         self.assertEqual(float(np.nanmin(cleaned)), 0.0)
         self.assertTrue(any('按 0 处理' in item for item in warnings))
 
+    @SKIP_SCIENTIFIC
     def test_small_negative_share_only_warns(self):
         import numpy as np
 
@@ -333,6 +342,7 @@ class ScientificTest(unittest.TestCase):
         self.assertFalse(np.isnan(cleaned).any())
         self.assertTrue(any('负值' in item for item in warnings))
 
+    @SKIP_SCIENTIFIC
     def test_clean_flow_no_warning(self):
         import numpy as np
 

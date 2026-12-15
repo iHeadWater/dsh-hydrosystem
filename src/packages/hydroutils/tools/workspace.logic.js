@@ -22,6 +22,7 @@ import { DECISION_GUIDE } from '../../../data/guidance.js'
 import { ASK_USER_CATEGORIES, GUIDE_EXAMPLES, GUIDE_INTENTS } from '../../../data/onboarding.js'
 import * as readersModule from '../../../data/readers.js'
 import { DATASET_ACTIONS } from '../../hydrodataset/tools/dataset.logic.js'
+import { ACTIONS as MODEL_GRAPH_ACTIONS } from '../../hydromodel/tools/model-graph.logic.js'
 
 /* ------------------------------------------------------------------ *
  * 常量（单一事实来源：workspace.js 从这里取值）
@@ -861,6 +862,12 @@ function guideAction() {
         purpose: '用率定参数在验证期跑一遍并算 NSE/KGE/RMSE，指标口径与 hydro_diagnose 一致',
         actions: [],
         startWith: 'fromCalibration 指向 hydro_calibrate 返回的 artifacts[].path',
+      },
+      {
+        name: 'hydro_model_graph',
+        purpose: '模型解析（开发中）：查方程与参数依赖、转换/导出材料、接入外部模型并核对径流',
+        actions: [...MODEL_GRAPH_ACTIONS],
+        startWith: '先 capabilities 查语法/时步/示例；再 inspect / parse / diagnose 看缺口',
       },
       {
         name: 'hydro_convert',

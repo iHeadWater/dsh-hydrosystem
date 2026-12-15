@@ -603,6 +603,7 @@ def _patch_upstream(fake):
                 sys.modules[name] = value
 
 
+@SKIP_SCIENTIFIC
 class WhiteNoiseWarningTest(QcTestBase):
     """白噪声上尖峰判据不可分：必须给 warning，而不是让用户以为数据真的脏。"""
 
