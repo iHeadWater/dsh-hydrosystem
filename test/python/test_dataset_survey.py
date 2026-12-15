@@ -101,6 +101,28 @@ class MeasureOptionalTest(unittest.TestCase):
         self.assertEqual(row['usableSteps'], 400)
         self.assertNotIn('optionalMissing', row)
 
+    def test_selected_temperature_keeps_repeated_negative_values(self):
+        row = self.module._measure([self.precip * -3], 'D', None, variables=['temperature_min'])
+        self.assertEqual(row['status'], 'ready')
+        self.assertEqual(row['usableSteps'], 400)
+        self.assertEqual(row['negative'], {'temperature_min': 0})
+
+    def test_repair_interpolates_only_short_internal_runs(self):
+        import numpy as np
+        flow = self.flow.copy()
+        flow.iloc[0] = np.nan
+        flow.iloc[20:24] = np.nan
+        flow.iloc[10:12] = [-999, -1]
+        flow.iloc[9], flow.iloc[12] = 2, 8
+        output = []
+        row = self.module._measure([flow], 'D', None, variables=['streamflow'],
+                                   save_repair=lambda frame, changes: output.append((frame, changes)))
+        self.assertEqual(row['filledValues'], 2)
+        self.assertEqual(row['remainingInvalidValues'], 5)
+        self.assertEqual([(g['reason'], g['longest']) for g in row['remainingGaps']], [('boundary', 1), ('long-gap', 4)])
+        self.assertEqual(output[0][0].iloc[10:12, 0].tolist(), [4, 6])
+        self.assertEqual([point[2] for point in output[0][1]], ['missing', 'invalid-negative'])
+
     def test_required_variable_nan_still_blocked_even_with_optional_pet(self):
         import numpy as np
         import pandas as pd

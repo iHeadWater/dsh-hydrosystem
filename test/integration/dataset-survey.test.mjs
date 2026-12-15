@@ -155,18 +155,18 @@ test('数据工具在无工作台时输出地图、文件清单及逐流域核�
     await writeFile(join(path, 'attributes', 'attributes.csv'),
       'basin_id,longitude,latitude,area\n' + basins.map((id, i) => `${id},${110 + i},30,200`).join('\n'))
     await writeFile(join(path, 'timeseries', '1D_units_info.json'), JSON.stringify({
-      precipitation: 'mm/d', potential_evapotranspiration: 'mm/h', streamflow: 'mm/d',
+      precipitation: 'mm/d', potential_evapotranspiration: 'mm/h', temperature_min: 'degC', streamflow: 'mm/d',
     }))
     const rows = Array.from({ length: 370 }, (_, i) => {
       const day = new Date(Date.UTC(2000, 0, 1 + i)).toISOString().slice(0, 10)
-      return `${day},12,2,6`
+      return `${day},12,2,-15,6`
     })
     for (const id of basins.slice(0, -1)) {
       let data = rows
       if (id === 'B02') data = rows.map((row, index) => index === 100 ? row.replace(/6$/, '-999') : row)
       if (id === 'B03') data = rows.slice(1)
       await writeFile(join(path, 'timeseries', '1D', id + '.csv'),
-        'time,precipitation,potential_evapotranspiration,streamflow\n' + data.join('\n'))
+        'time,precipitation,potential_evapotranspiration,temperature_min,streamflow\n' + data.join('\n'))
     }
     const timeRange = [rows[0].slice(0, 10), rows.at(-1).slice(0, 10)]
     await writeDatasetRecord(io, config.registryDir, {
@@ -201,6 +201,10 @@ test('数据工具在无工作台时输出地图、文件清单及逐流域核�
     assert.deepEqual(shorter.result.timeRange, selected)
     assert.equal(shorter.result.examples[0].shortDailyWindow, true)
 
+    const variableCheck = await tool.execute({ action: 'check_usability', dataset: 'survey', variables: ['precipitation'] })
+    assert.deepEqual(variableCheck.result.variables, ['precipitation'])
+    assert.equal(variableCheck.result.counts.ready, 4)
+
     let release, received
     const wait = new Promise((resolve) => { release = resolve })
     const progress = new Promise((resolve) => { received = resolve })
@@ -231,6 +235,64 @@ test('数据工具在无工作台时输出地图、文件清单及逐流域核�
       } while (!finished && Date.now() < deadline)
       assert.equal(finished?.status, 'done')
       assert.deepEqual(finished.result, report)
+      const checked = createDatasetAudits(deps)
+      const key = JSON.stringify(['B01', '1D'])
+      for (const window of [selected, timeRange]) {
+        await checked.start({ dataset: 'survey', kind: 'recheck_basin', basinId: 'B01', timeUnit: '1D', timeRange: window })
+        const deadline = Date.now() + 5000
+        let result
+        do {
+          result = await checked.status('survey', true)
+          if (result.rechecks[key]?.status !== 'running') break
+          await new Promise(resolve => setTimeout(resolve, 20))
+        } while (Date.now() < deadline)
+        assert.equal(result.rechecks[key]?.status, 'done')
+      }
+      const reopened = await createDatasetAudits(deps).status('survey', true)
+      assert.deepEqual(reopened.confirmed.map(entry => entry.window), [selected, timeRange])
+      assert.deepEqual(reopened.usability.result, report)
+      await checked.start({ dataset: 'survey', kind: 'recheck_basin', basinId: 'B01', timeUnit: '1D', timeRange,
+        variables: ['precipitation', 'potential_evapotranspiration', 'streamflow', 'temperature_min'] })
+      let custom
+      const customDeadline = Date.now() + 5000
+      do {
+        custom = (await checked.status('survey', true)).rechecks[key]
+        if (custom?.status !== 'running') break
+        await new Promise(resolve => setTimeout(resolve, 20))
+      } while (Date.now() < customDeadline)
+      assert.equal(custom?.status, 'done')
+      assert.deepEqual(custom.result.variables, ['precipitation', 'potential_evapotranspiration', 'streamflow', 'temperature_min'])
+      assert.equal(custom.result.results[0].negative.temperature_min, 0)
+
+      await checked.start({ dataset: 'survey', kind: 'repair_usability', timeUnit: '1D' })
+      let repair
+      const repairDeadline = Date.now() + 5000
+      do {
+        repair = (await checked.status('survey', true)).repair
+        if (repair?.status !== 'running') break
+        await new Promise(resolve => setTimeout(resolve, 20))
+      } while (Date.now() < repairDeadline)
+      assert.equal(repair?.status, 'done', repair?.message)
+      assert.equal(repair.result.repaired, 1)
+      assert.equal(repair.result.filled, 1)
+      assert.ok(repair.result.artifact)
+      assert.match(await readFile(join(path, 'timeseries', '1D', 'B02.csv'), 'utf8'), /,-999\b/)
+
+      const initial = await checked.start({ dataset: 'survey', kind: 'adjust_usability', timeUnit: '1D' })
+      assert.equal(initial.total, 1)
+      assert.equal(initial.done, 0)
+      let adjusted
+      const adjustDeadline = Date.now() + 5000
+      do {
+        adjusted = await checked.status('survey', true)
+        if (adjusted.adjustment?.status !== 'running') break
+        await new Promise(resolve => setTimeout(resolve, 20))
+      } while (Date.now() < adjustDeadline)
+      assert.equal(adjusted.adjustment?.status, 'done', adjusted.adjustment?.message)
+      assert.deepEqual(adjusted.adjustment.result, { total: 1, confirmed: 1 })
+      assert.deepEqual(adjusted.confirmed.find(row => row.id === 'B03').window, ['2000-01-02', timeRange[1]])
+      assert.equal(adjusted.confirmed.some(row => row.id === 'B02'), false)
+      await assert.rejects(checked.start({ dataset: 'survey', kind: 'adjust_usability', timeUnit: '1D' }), /没有待调整/)
     } finally {
       release()
       audits.dispose()

@@ -1292,7 +1292,7 @@ def _sentinel_origin(value):
     return None
 
 
-def mask_sentinels(values):
+def mask_sentinels(values, *, repeated_negative=True):
     """把缺测标记从一条数值序列里摘掉，返回 (masked, notes)。
 
     两条判据：
@@ -1317,7 +1317,7 @@ def mask_sentinels(values):
             notes.append('发现 %d 个 %g 缺测标记，已按缺测处理。' % (count, sentinel))
 
     negatives = masked[np.isfinite(masked) & (masked < 0)]
-    if negatives.size:
+    if repeated_negative and negatives.size:
         unique, counts = np.unique(np.round(negatives, 6), return_counts=True)
         index = int(np.argmax(counts))
         value = float(unique[index])
@@ -1935,6 +1935,10 @@ def main(argv=None):
         if op in CATALOG_OPS:
             data, warnings = CATALOG_OPS[op](params)
         elif op in ('dataset_basin_map', 'dataset_integrity', 'dataset_usability'):
+            if op == 'dataset_usability' and 'repairBasins' in params:
+                if not isinstance(artifact_dir, str) or not artifact_dir:
+                    raise HydroError('INVALID_INPUT', '缺少修复产物目录。')
+                params['repairOutput'] = artifact_dir
             data, warnings = dataset_survey(op, params)
         elif op in SERIES_OPS:
             if not isinstance(artifact_dir, str) or artifact_dir == '':

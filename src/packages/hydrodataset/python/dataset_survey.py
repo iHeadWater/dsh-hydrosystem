@@ -369,25 +369,46 @@ def _date_index(frame, columns):
     return frame
 
 
-def _read_camels_series(basin, inventory):
+def _read_named_series(path, columns, dates, **kwargs):
     import pandas as pd
 
-    flow_path = inventory['streamflow'].get(basin)
-    rain_path = inventory['forcing/daymet'].get(basin)
-    pet_path = inventory['model-output/daymet'].get(basin)
-    if not (flow_path and rain_path and pet_path):
-        return None, [key for key, path in zip(VARS, (rain_path, pet_path, flow_path)) if not path]
-    flow = pd.read_csv(flow_path, sep=r'\s+', header=None, usecols=[1, 2, 3, 4])
-    rain = pd.read_csv(rain_path, sep=r'\s+', skiprows=3, usecols=['Year', 'Mnth', 'Day', 'prcp(mm/day)'])
-    pet = pd.read_csv(pet_path, sep=r'\s+', usecols=['YR', 'MNTH', 'DY', 'PET'])
-    return [
-        _date_index(rain, ['Year', 'Mnth', 'Day'])['prcp(mm/day)'],
-        _date_index(pet, ['YR', 'MNTH', 'DY'])['PET'],
-        _date_index(flow, [1, 2, 3])[4],
-    ], []
+    wanted = {column.lower() for column in (*columns.values(), *dates)}
+    frame = pd.read_csv(path, usecols=lambda name: name.lower() in wanted, **kwargs)
+    frame.columns = frame.columns.str.lower()
+    frame = _date_index(frame, [column.lower() for column in dates])
+    return {name: frame[column.lower()] for name, column in columns.items() if column.lower() in frame}
 
 
-def _measure(series, freq, period, optional=()):
+def _read_camels_series(basin, inventory, variables=VARS):
+    import pandas as pd
+
+    data = {}
+    forcing = {'precipitation': 'prcp(mm/day)', 'day_length': 'dayl(s)', 'solar_radiation': 'srad(w/m2)',
+               'snow_water_equivalent': 'swe(mm)', 'temperature_max': 'tmax(c)',
+               'temperature_min': 'tmin(c)', 'vapor_pressure': 'vp(pa)'}
+    modeled = {'potential_evapotranspiration': 'PET', 'evapotranspiration': 'ET'}
+    for location, columns, dates, skiprows in (
+        ('forcing/daymet', forcing, ['Year', 'Mnth', 'Day'], 3),
+        ('model-output/daymet', modeled, ['YR', 'MNTH', 'DY'], 0),
+    ):
+        chosen = {name: columns[name] for name in variables if name in columns}
+        path = inventory[location].get(basin)
+        if chosen and path:
+            data.update(_read_named_series(path, chosen, dates, sep=r'\s+', skiprows=skiprows))
+    if 'streamflow' in variables:
+        path = inventory['streamflow'].get(basin)
+        if path:
+            flow = pd.read_csv(path, sep=r'\s+', header=None, usecols=[1, 2, 3, 4])
+            data['streamflow'] = _date_index(flow, [1, 2, 3])[4]
+    return _select_series(data, variables)
+
+
+def _select_series(data, variables):
+    missing = [name for name in variables if name not in data]
+    return (None, missing) if missing else ([data[name] for name in variables], [])
+
+
+def _measure(series, freq, period, optional=(), variables=VARS, save_repair=None):
     import numpy as np
     import pandas as pd
 
@@ -397,7 +418,8 @@ def _measure(series, freq, period, optional=()):
             end += pd.Timedelta(hours=23)
     cleaned = []
     duplicate = invalid_time = out_of_order = 0
-    for data in series:
+    nonnegative = set(VARS) | {'solar_radiation', 'snow_water_equivalent', 'vapor_pressure', 'day_length'}
+    for name, data in zip(variables, series):
         invalid_time += int(data.index.isna().sum())
         data = data.loc[~data.index.isna()]
         timestamps = data
@@ -406,7 +428,8 @@ def _measure(series, freq, period, optional=()):
         duplicate += int(timestamps.index.duplicated().sum())
         out_of_order += int((timestamps.index[1:] < timestamps.index[:-1]).sum())
         data = data.loc[~data.index.duplicated(keep='first')].sort_index()
-        values, _ = ops.mask_sentinels(pd.to_numeric(data, errors='coerce').to_numpy())
+        values, _ = ops.mask_sentinels(pd.to_numeric(data, errors='coerce').to_numpy(),
+                                       repeated_negative=name in nonnegative)
         cleaned.append(pd.Series(values, index=data.index))
     if not all(len(data) for data in cleaned):
         return {'status': 'blocked', 'reason': 'empty'}
@@ -429,14 +452,14 @@ def _measure(series, freq, period, optional=()):
     bounds = [(data.index.min(), data.index.max()) for data in cleaned]
     outside = [int(((index < first) | (index > last)).sum()) for first, last in bounds]
     coverage = {name: [first.date().isoformat(), last.date().isoformat()]
-                for name, (first, last), count in zip(VARS, bounds, outside) if count}
-    negative = finite & (arrays < 0)
+                for name, (first, last), count in zip(variables, bounds, outside) if count}
+    negative = finite & (arrays < 0) & np.array([name in nonnegative for name in variables])[:, None]
     valid = finite & ~negative
     # 结构性缺测的可选变量（如 CAMELS-CH 观测版不提供 PET 时序，只有静态属性 pet_mean）：
     # 整列没有任何有效值时不判死整个流域，只按其余变量评估可用性，并降级为 review 说明限制。
-    optional_missing = [name for vi, name in enumerate(VARS)
+    optional_missing = [name for vi, name in enumerate(variables)
                         if name in optional and not np.isfinite(cleaned[vi].to_numpy()).any()]
-    required = [vi for vi, name in enumerate(VARS) if name not in optional_missing]
+    required = [vi for vi, name in enumerate(variables) if name not in optional_missing]
     usable = valid[required].all(axis=0) if required else valid.all(axis=0)
     paired = int(usable.sum())
     days = (end - start).days + 1
@@ -460,31 +483,86 @@ def _measure(series, freq, period, optional=()):
     # 又不会让大流域（上万天）的报告膨胀。计数仍由 missing/negative 给出全量。
     missing_sample = {}
     negative_sample = {}
-    for vi, name in enumerate(VARS):
+    for vi, name in enumerate(variables):
         miss_dates = index[~finite[vi]]
         neg_dates = index[negative[vi]]
         if len(miss_dates):
             missing_sample[name] = [d.date().isoformat() for d in miss_dates[:5]]
         if len(neg_dates):
             negative_sample[name] = [d.date().isoformat() for d in neg_dates[:5]]
+    repair = {}
+    if save_repair and not (duplicate or invalid_time or out_of_order or off_grid or optional_missing):
+        repair = _repair_short_gaps(index, arrays, valid, variables, save_repair)
     return {'status': status, 'window': [start.date().isoformat(), end.date().isoformat()], 'steps': len(index),
-            'usableSteps': paired, 'missing': dict(zip(VARS, map(int, (~finite).sum(axis=1)))),
-            'outsideCoverage': dict(zip(VARS, outside)), 'coverageByVariable': coverage,
-            'shortDailyWindow': short_daily_window, **continuous,
+            'usableSteps': paired, 'missing': dict(zip(variables, map(int, (~finite).sum(axis=1)))),
+            'outsideCoverage': dict(zip(variables, outside)), 'coverageByVariable': coverage,
+            'shortDailyWindow': short_daily_window, **continuous, **repair,
             **({'reason': 'no-usable-steps'} if paired == 0 else {}),
             **({'optionalMissing': optional_missing} if optional_missing else {}),
-            'negative': dict(zip(VARS, map(int, negative.sum(axis=1)))),
+            'negative': dict(zip(variables, map(int, negative.sum(axis=1)))),
             **({'missingSample': missing_sample} if missing_sample else {}),
             **({'negativeSample': negative_sample} if negative_sample else {}),
             'duplicate': duplicate, 'invalidTime': invalid_time, 'outOfOrder': out_of_order, 'offGrid': off_grid}
 
 
+def _repair_short_gaps(index, values, valid, variables, save):
+    import numpy as np
+    import pandas as pd
+
+    # Interpolate whole short runs only. Boundary gaps and long runs stay empty.
+    repaired = np.where(valid, values, np.nan)
+    changes = []
+    remaining = []
+    for column, name in enumerate(variables):
+        missing = ~valid[column]
+        edges = np.flatnonzero(np.diff(missing, prepend=False, append=False))
+        for start, end in zip(edges[::2], edges[1::2]):
+            boundary = start == 0 or end == len(index)
+            if boundary or end - start > 3:
+                reason = 'boundary' if boundary else 'long-gap'
+                group = next((item for item in remaining if item['variable'] == name and item['reason'] == reason), None)
+                if group is None:
+                    group = {'variable': name, 'reason': reason, 'steps': 0, 'longest': 0}
+                    remaining.append(group)
+                group['steps'] += int(end - start)
+                if end - start > group['longest']:
+                    group['longest'] = int(end - start)
+                    group['window'] = [index[start].isoformat(), index[end - 1].isoformat()]
+                continue
+            left, right = repaired[column, start - 1], repaired[column, end]
+            # Use elapsed time, including uneven calendar steps.
+            ratios = (index[start:end] - index[start - 1]) / (index[end] - index[start - 1])
+            filled = left + (right - left) * ratios
+            repaired[column, start:end] = filled
+            for offset, value in enumerate(filled, start):
+                changes.append((index[offset].isoformat(), name,
+                                'invalid-negative' if np.isfinite(values[column, offset]) else 'missing',
+                                float(value)))
+    if changes:
+        frame = pd.DataFrame(repaired.T, columns=variables)
+        frame.index = index
+        save(frame, changes)
+    return {'filledValues': len(changes), 'remainingInvalidValues': int((~np.isfinite(repaired)).sum()),
+            'remainingGaps': remaining}
+
+
 def usability(params):
+    output = params.get('repairOutput')
+    if output:
+        from zipfile import ZIP_DEFLATED, ZipFile
+
+        with ZipFile(Path(output) / 'repaired-series.zip', 'w', compression=ZIP_DEFLATED) as archive:
+            return _usability(params, archive)
+    return _usability(params)
+
+
+def _usability(params, archive=None):
     import pandas as pd
 
     root = Path(params['uri'])
     reader = params['reader']
     period = params.get('timeRange')
+    variables = params.get('variables') or VARS
     selected_basin = params.get('basinId')
     selected_unit = params.get('timeUnit') if selected_basin is not None else None
     results = []
@@ -495,7 +573,7 @@ def usability(params):
         # The reader excludes three stations outside its supported CAMELS-US release.
         ids = sorted(set(_camels_ids(base)) | (set(inventory['streamflow']) -
                                              {'06775500', '06846500', '09535100'}))
-        loaders.append(('1D', ids, lambda basin: _read_camels_series(basin, inventory)))
+        loaders.append(('1D', ids, lambda basin: _read_camels_series(basin, inventory, variables)))
     elif reader == 'camels_ch':
         release = params.get('camelsCh')
         if not release:
@@ -513,24 +591,25 @@ def usability(params):
                 raise ValueError('Invalid CAMELS-CH basin identifier')
             file = directory / ('CAMELS_CH_obs_based_' + basin + '.csv')
             header = pd.read_csv(file, nrows=0).columns
-            missing = [key for key, name in obs_cols.items() if name not in header]
-            if missing:
-                return None, missing
-            frame = pd.read_csv(file, usecols=['date', *obs_cols.values()])
+            available = {column.split('(', 1)[0].strip(): column for column in header if column != 'date'}
+            available.update(obs_cols)
+            columns = {name: available[name] for name in variables
+                       if name in available and available[name] in header}
+            frame = pd.read_csv(file, usecols=['date', *set(columns.values())])
             frame.index = pd.DatetimeIndex(pd.to_datetime(frame['date'], errors='coerce'))
-            precip = frame['precipitation(mm/d)']
-            streamflow = frame['discharge_vol(m3/s)']
-            pet = pd.Series(np.nan, index=precip.index)
-            try:
+            data = {name: frame[column] for name, column in columns.items()}
+            if 'potential_evapotranspiration' in variables:
+                pet = pd.Series(np.nan, index=frame.index)
                 sim_file = sim_directory / ('CAMELS_CH_sim_based_' + basin + '.csv')
-                sim = pd.read_csv(sim_file, usecols=['date', 'pet_sim(mm/d)'])
-                sim.index = pd.DatetimeIndex(pd.to_datetime(sim['date'], errors='coerce'))
-                pet = sim['pet_sim(mm/d)'].reindex(precip.index)
-            except Exception:
-                # 没有 simulation_based、列名不符或读取失败：回退全 NaN，按可选变量处理。
-                pass
-            # Order must match VARS: precipitation, potential_evapotranspiration, streamflow
-            return [precip, pet, streamflow], []
+                try:
+                    sim = pd.read_csv(sim_file, usecols=['date', 'pet_sim(mm/d)'])
+                    sim.index = pd.DatetimeIndex(pd.to_datetime(sim['date'], errors='coerce'))
+                    pet = sim['pet_sim(mm/d)'].reindex(frame.index)
+                except (OSError, ValueError):
+                    # Some releases only include the observation files.
+                    pass
+                data['potential_evapotranspiration'] = pet
+            return _select_series(data, variables)
 
         loaders.append(('1D', release['ids'], load, ('potential_evapotranspiration',)))
     elif reader in CSV_READERS:
@@ -540,11 +619,11 @@ def usability(params):
                 if not _safe_id(basin):
                     raise ValueError('Invalid basin identifier')
                 data = pd.read_csv(root / 'timeseries' / unit / (basin + '.csv'))
-                columns = [name for name in VARS if name not in data.columns]
+                columns = [name for name in variables if name not in data.columns]
                 if columns:
                     return None, columns
                 data.index = pd.DatetimeIndex(pd.to_datetime(data['time'], errors='coerce', utc=True)).tz_convert(None)
-                return [data[name] for name in VARS], []
+                return [data[name] for name in variables], []
             loaders.append((unit, ids, load))
     else:
         obj = ops._construct_reader(params)
@@ -556,25 +635,27 @@ def usability(params):
             return {'status': 'unverified', 'reason': 'time-range', 'total': len(ids), 'results': []}, []
         for unit in params.get('timeUnits') or ['1D']:
             def load(basin, unit=unit):
-                raw = ops._series_read_one({**params, 'gageIds': [basin], 'variables': list(VARS),
+                raw = ops._series_read_one({**params, 'gageIds': [basin], 'variables': list(variables),
                                             'timeRange': selection, 'timeUnit': unit}, 'read_ts', reader, obj)
                 datasets = ops._as_unit_map(raw, unit)
                 dataset = datasets.get(unit)
                 if dataset is None and len(datasets) == 1:
                     dataset = next(iter(datasets.values()))
                 if dataset is None:
-                    return None, list(VARS)
-                missing = [name for name in VARS if name not in dataset]
+                    return None, list(variables)
+                missing = [name for name in variables if name not in dataset]
                 if missing:
                     return None, missing
                 time_key = ops._time_dim(dataset)
                 if not time_key:
                     raise ValueError('Missing time coordinate')
                 index = pd.DatetimeIndex(dataset[time_key].values)
-                return [pd.Series(dataset[name].values.reshape(-1), index=index) for name in VARS], []
+                return [pd.Series(dataset[name].values.reshape(-1), index=index) for name in variables], []
             loaders.append((unit, ids, load))
 
     by_basin = {}
+    targets = {tuple(item) for item in params.get('repairBasins', [])} if archive else None
+    windows = {(basin, unit): window for basin, unit, window in params['auditWindows']} if 'auditWindows' in params else None
     intervals = {'1D': 'D', '1h': 'h', '3h': '3h', '8D': '8D', '1M': 'MS'}
     for loader in loaders:
         unit, ids, load = loader[0], loader[1], loader[2]
@@ -584,6 +665,10 @@ def usability(params):
             ids = (selected_basin,) if selected_basin in ids else ()
         optional = loader[3] if len(loader) > 3 else ()
         for basin in ids:
+            if targets is not None and (basin, unit) not in targets:
+                continue
+            if windows is not None and (basin, unit) not in windows:
+                continue
             by_basin.setdefault(basin, []).append((unit, intervals.get(unit), load, optional))
     total = len(by_basin)
     if selected_basin is not None and not total:
@@ -597,6 +682,18 @@ def usability(params):
             last_report = clock
         statuses = []
         for unit, freq, load, optional in checks:
+            def save_repair(frame, changes):
+                from io import StringIO
+
+                # Use generated filenames, with the basin ID recorded in the manifest.
+                prefix = 'basin-%06d' % len(results)
+                archive.writestr(prefix + '-series.csv', frame.to_csv(index_label='time'))
+                log = StringIO()
+                writer = csv.writer(log)
+                writer.writerow(['time', 'variable', 'reason', 'replacement'])
+                writer.writerows(changes)
+                archive.writestr(prefix + '-changes.csv', log.getvalue())
+
             try:
                 series, missing = load(basin)
                 if missing:
@@ -604,16 +701,19 @@ def usability(params):
                 elif freq is None:
                     row = {'status': 'blocked', 'reason': 'time-grid'}
                 else:
-                    row = _measure(series, freq, period, optional)
+                    window = windows[(basin, unit)] if windows is not None else period
+                    row = _measure(series, freq, window, optional, variables, save_repair if archive else None)
             except Exception as error:
                 row = {'status': 'blocked', 'reason': 'read', 'message': str(error)[:240]}
             statuses.append(row['status'])
+            if row.get('filledValues'):
+                row['repairFile'] = 'basin-%06d-series.csv' % len(results)
             results.append({'id': basin, 'unit': unit, **row})
         status = 'blocked' if 'blocked' in statuses else 'review' if 'review' in statuses else 'ready'
         counts[status] += 1
     _progress(total, total)
     return {'status': 'checked' if total else 'unverified', 'total': total, 'counts': counts,
-            'variables': list(VARS), 'timeRange': period, 'results': results,
+            'variables': list(variables), 'timeRange': period, 'results': results,
             **({'basinId': selected_basin} if selected_basin is not None else {})}, []
 
 

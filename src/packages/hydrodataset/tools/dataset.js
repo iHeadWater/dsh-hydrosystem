@@ -399,7 +399,7 @@ export function createDatasetToolDefinition(deps) {
       '- size：测量登记目录大小，单位字节。',
       '- basin_map：读取真实的流域边界或坐标，返回 GeoJSON 产物。缺少可靠空间信息时返回 unavailable。',
       '- check_integrity：按已核对的发行清单或本地目录约定检查文件与流域齐全性。没有可比对清单时返回 unverified。',
-      '- check_usability：确定性检查降水、潜在蒸散和径流，默认覆盖全部流域。也可传 basinId 和 timeRange 单独复查一个流域。日序列可计算时给出最长连续有效时段（continuousUsableRange）。',
+      '- check_usability：默认检查降水、潜在蒸散和径流，覆盖全部流域。可用 variables 选择数据集的时序变量，也可用 basinId 和 timeRange 复查一个流域。日序列可计算时给出最长连续有效时段（continuousUsableRange）。',
       '  可用 timeRange 指定日期范围，始终检查全部流域。完整逐流域报告可从 result 附带的 artifact 路径读取。',
       '',
       '典型流程：register_local → hydro_catalog 看流域/属性 → hydro_series 取时序 → hydro_diagnose / hydro_plot。',
@@ -452,7 +452,8 @@ export function createDatasetToolDefinition(deps) {
           { type: 'object', additionalProperties: true },
         ],
         description:
-          'create_template 用：要登记到 units info 的变量。给字符串数组则单位按时间步长自动取'
+          'check_usability 用：选择数据集中的时序变量，传字符串数组。'
+          + 'create_template 用：要登记到 units info 的变量。给字符串数组则单位按时间步长自动取'
           + '（如 ["flow","rain"]）；给对象则显式指定单位（如 {"flow":"mm/d","rain":"mm/d"}）。省略等价于 ["flow"]。',
       },
       dataset: {

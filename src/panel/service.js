@@ -41,7 +41,7 @@ import { installCalibrationExtras, probeCalibrationExtras } from '../env/calibra
 import { graphError } from '../packages/hydromodel/tools/graph-diagnosis.js'
 import { modelFrequency, warmupDefault, supportsSource } from '../packages/hydromodel/clock.js'
 import { derivePeriods, estimateBudget, modelCatalog, validatePeriods } from './calibration-plan.js'
-import { calibrationInputRange, calibrationReadiness, calibrationRequiresPetDataset } from './calibration-readiness.js'
+import { calibrationInputRange, calibrationReadiness, calibrationRequiresPetDataset, confirmedCalibrationWindows } from './calibration-readiness.js'
 import { renderMath } from './model-views/math.js'
 
 /** 核查默认时间窗：足够宽以覆盖绝大多数水文数据集；物化时会裁到真实交集。 */
@@ -87,7 +87,7 @@ export function createPanelService(input) {
   let disposed = false
 
   const datasetDeps = { config, io }
-  const datasetAudits = createDatasetAudits({ config, io, invoke })
+  const datasetAudits = createDatasetAudits({ config, io, invoke, artifacts })
   const datasetDownloads = createDatasetDownloads({ config, io, invoke })
 
   // 率定任务管理器：后台跑 handleCalibrate（与工具同源），可取消、刷新不丢。
@@ -545,8 +545,18 @@ export function createPanelService(input) {
     const basinId = typeof basin === 'string' ? basin.trim() : ''
     const coverage = record && isPlainObject(record.basinCoverage) ? record.basinCoverage : null
     const span = basinId !== '' && coverage ? coverage[basinId] : null
+    const step = modelFrequency(model, external, timeUnit)
+    const warmup = Number.isInteger(warmupDays) && warmupDays >= 0 ? warmupDays : external?.warmupSteps
+    const savedWindows = record && basinId && timeUnit && !calibrationRequiresPetDataset(record.reader)
+      ? confirmedCalibrationWindows(await datasetAudits.statusForRecord(record, true), basinId, timeUnit) : []
+    const auditWindows = savedWindows.filter(([start, end]) =>
+      derivePeriods({ start, end }, { step, warmupDays: warmup, fitWarmup: !external }).ok)
+    const preferred = auditWindows[0]
     if (auditRange) {
       timeRange = auditRange
+      timeRangeSource = 'audit'
+    } else if (preferred) {
+      timeRange = { start: preferred[0], end: preferred[1] }
       timeRangeSource = 'audit'
     } else if (isPlainObject(span) && typeof span.start === 'string' && typeof span.end === 'string') {
       timeRange = { start: span.start, end: span.end }
@@ -564,8 +574,7 @@ export function createPanelService(input) {
       }
     }
 
-    const warmup = Number.isInteger(warmupDays) && warmupDays >= 0 ? warmupDays : external?.warmupSteps
-    const periods = derivePeriods(timeRange, { step: modelFrequency(model, external, timeUnit), warmupDays: warmup, fitWarmup: timeRangeSource === 'audit' && !external })
+    const periods = derivePeriods(timeRange, { step, warmupDays: warmup, fitWarmup: timeRangeSource === 'audit' && !external })
     const presets = ['fast', 'precise'].map((preset) => ({
       preset,
       budget: external
@@ -577,6 +586,7 @@ export function createPanelService(input) {
       basin: basinId === '' ? null : basinId,
       timeRange,
       timeRangeSource,
+      ...(auditWindows.length ? { auditWindows } : {}),
       periods,
       presets,
       basinCount: record?.basinCount ?? null,
@@ -592,7 +602,7 @@ export function createPanelService(input) {
     const requiresPetDataset = calibrationRequiresPetDataset(record.reader)
     if (requiresPetDataset) return { range, requiresPetDataset, checking: false, rows: [] }
     const audits = await datasetAudits.statusForRecord(record, true)
-    const checking = [audits.usability, ...Object.values(audits.rechecks)].some((audit) => audit?.status === 'running')
+    const checking = [audits.usability, audits.adjustment, ...Object.values(audits.rechecks)].some((audit) => audit?.status === 'running')
     return { range, checking, rows: calibrationReadiness(audits, timeUnit, range) }
   }
 

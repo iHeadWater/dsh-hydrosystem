@@ -1518,6 +1518,129 @@ test('从率定返回的数据页能按原流域、步长和预热覆盖日期�
   } }]);
 });
 
+test('流域质量页翻页保留当前详情，并把有效复核并入对应流域', () => {
+  let position = 0;
+  const states = [];
+  const broad = ['1980-01-01', '2014-12-31'];
+  const verified = ['1980-10-01', '2014-09-30'];
+  const rows = Array.from({ length: 7 }, (_, index) => ({
+    id: 'B0' + index, unit: '1D', status: 'review', steps: 12784, usableSteps: 12418,
+    window: broad, continuousUsableRange: verified, continuousUsableSteps: 12418,
+  }));
+  const variables = ['precipitation', 'potential_evapotranspiration', 'streamflow'];
+  const { module } = loadClient({ useState(initial) {
+    const index = position++;
+    if (!(index in states)) states[index] = index === 0 ? {
+      usability: { status: 'done', result: { results: rows, variables } },
+      rechecks: { '["B00","1D"]': { status: 'done', timeRange: verified, result: {
+        variables, results: [{ id: 'B00', unit: '1D', window: verified, status: 'ready', steps: 12418, usableSteps: 12418 }],
+      } } },
+      confirmed: [
+        { id: 'B01', unit: '1D', window: verified, variables: ['precipitation'] },
+      ],
+    } : initial;
+    return [states[index], value => { states[index] = value; }];
+  } });
+  const api = module.__test;
+  const render = () => {
+    position = 0;
+    return collect(api.DatasetAudit({ t: api.t, dataset: { id: 'demo', timeUnits: ['1D'], variables: { temperature_min: 'C' } } }));
+  };
+  const nodes = render();
+  assert.match(textOf(nodes.find(node => node.props?.className === 'hyd-quality-row is-verified')), /B00.*完整覆盖.*复核已通过/);
+  assert.equal(nodes.find(node => node.props?.className === 'hyd-quality-stat bad').props.disabled, true);
+  const basin = () => render().find(node => node.props?.className === 'hyd-quality-basin');
+  assert.match(textOf(basin()), /B00.*完整覆盖.*复核已通过/);
+  assert.doesNotMatch(textOf(basin()), /用此时段配置率定/);
+  const list = nodes.find(node => node.props?.className === 'hyd-quality-list');
+  const next = collect(list).find(node => node.type === 'button' && node.props?.['aria-label'] === api.t('dataNext'));
+  next.props.onClick();
+  assert.match(textOf(basin()), /B00/);
+  assert.match(textOf(render().find(node => node.props?.className === 'hyd-quality-list')), /B06/);
+  assert.ok(nodes.some(node => node.type === 'label' && textOf(node).includes('最低气温')));
+});
+
+test('批量修复的逐流域进度和停止按钮跟在批量操作区内', () => {
+  let index = 0;
+  const { module } = loadClient({ useState(initial) {
+    return [index++ === 0 ? {
+      usability: { status: 'done', result: { status: 'checked', results: [
+        { id: 'A', unit: '1D', status: 'review', missing: { streamflow: 2 } },
+      ] } },
+      repair: { status: 'running', done: 1, total: 4 },
+    } : initial, () => {}];
+  } });
+  const api = module.__test;
+  const nodes = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'demo' } }));
+  const actions = nodes.find(node => node.props?.className === 'hyd-quality-repair');
+  const bar = collect(actions).find(node => node.type === 'progress');
+  assert.equal(bar.props.value, 1);
+  assert.equal(bar.props.max, 4);
+  assert.match(textOf(actions), /批量修复异常值.*已处理 1\/4 个流域.*停止修复/);
+  assert.equal(nodes.filter(node => node.type === 'progress').length, 1);
+});
+
+test('流域详情显示修复后遗留的长缺口和可复查时段', () => {
+  let index = 0;
+  const window = ['1980-01-01', '2014-12-31'];
+  const { module } = loadClient({ useState(initial) {
+    return [index++ === 0 ? {
+      usability: { status: 'done', result: { status: 'checked', results: [
+        { id: '01121000', unit: '1D', status: 'review', window, continuousUsableRange: ['1980-10-01', '2010-09-30'] },
+      ] } },
+      repair: { status: 'done', result: { total: 1, filled: 0, repaired: 0, complete: 0, unchanged: 1, outcomes: [
+        { id: '01121000', unit: '1D', window, filled: 0, remaining: 823, gaps: [
+          { variable: 'streamflow', reason: 'long-gap', steps: 92, longest: 92, window: ['2010-10-01T00:00:00', '2010-12-31T00:00:00'] },
+        ] },
+      ] } },
+    } : initial, () => {}];
+  } });
+  const api = module.__test;
+  const nodes = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'camels_us' } }));
+  const basin = nodes.find(node => node.props?.className === 'hyd-quality-basin');
+  assert.match(textOf(basin), /仍有 823 个缺测或无效值.*超过 3 步.*2010-10-01.*2010-12-31.*92 步/);
+  assert.match(textOf(basin), /按上方连续有效时段复查/);
+});
+
+test('核查设置使用数据页的变量数组，默认三项，提交实际变量名', () => {
+  let index = 0;
+  const states = [];
+  const requests = [];
+  const { module } = loadClient({
+    useState(initial) {
+      const key = index++;
+      if (!(key in states)) states[key] = initial;
+      return [states[key], update => {
+        states[key] = typeof update === 'function' ? update(states[key]) : update;
+      }];
+    },
+    fetch: async (url, options) => {
+      requests.push({ url, payload: JSON.parse(options.body) });
+      return { ok: true, status: 200, json: async () => ({ ok: true, audit: { status: 'running' } }) };
+    },
+  });
+  const api = module.__test;
+  const dataset = { id: 'camels_us', variables: [
+    { name: 'streamflow', unit: 'mm/d' },
+    { name: 'temperature_min', unit: 'degC' },
+    { name: 'solar_radiation', unit: 'W/m2' },
+  ] };
+  function render() {
+    index = 0;
+    return collect(api.DatasetAudit({ t: api.t, dataset }));
+  }
+  const fields = collect(render().find(node => node.type === 'fieldset' && node.props.className === 'hyd-audit-variables'))
+    .filter(node => node.type === 'label');
+  assert.deepEqual(fields.map(label => textOf(label).trim()), ['降水', '潜在蒸散', '径流', '最低气温', '太阳辐射']);
+  assert.deepEqual(fields.map(label => collect(label).find(node => node.type === 'input').props.checked), [true, true, true, false, false]);
+  collect(fields[3]).find(node => node.type === 'input').props.onChange({ target: { checked: true } });
+  render().find(node => node.type === 'button' && textOf(node).trim() === api.t('dataRunUsability')).props.onClick();
+  assert.deepEqual(requests, [{ url: '/hydrosystem/api/dataset-audit-start', payload: {
+    dataset: 'camels_us', kind: 'check_usability',
+    variables: ['precipitation', 'potential_evapotranspiration', 'streamflow', 'temperature_min'],
+  } }]);
+});
+
 test('率定向导显示所选步长的核查缺项并带原配置进入数据页', async () => {
   let index = 0;
   let runEffects = true;

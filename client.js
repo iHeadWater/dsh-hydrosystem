@@ -123,6 +123,53 @@
       downloadPhase_registering: "正在登记数据集",
       downloadCleaned: "下载缓存已清理。",
       dataAuditPage: "流域结果页",
+      dataQualityFull: "完整覆盖",
+      dataQualityPartial: "部分覆盖",
+      dataQualityGaps: "存在中断或异常",
+      dataQualityNone: "无有效数据",
+      dataQualityRead: "读取失败",
+      dataQualityLimited: "缺少变量",
+      dataQualityUnknown: "连续性未确认",
+      dataQualityLongest: "最长连续有效时段",
+      dataQualityDetail: "流域明细",
+      dataQualitySettings: "核查设置",
+      dataRepairOne: "修复内部缺测与异常",
+      dataRepairAll: "批量修复异常值",
+      dataRepairScope: "只插补两端有有效值、连续不超过 3 步的内部缺测和无效负值。修复输出保存至产物库。",
+      dataRepairDone: "已处理 {total} 个流域，{repaired} 个流域共插补 {filled} 个值。",
+      dataRepairTally: "{complete} 个流域在本次核查时段内已无缺口，{unchanged} 个流域未生成插补结果。",
+      dataRepairSourceStatus: "修复写入产物副本。流域列表和率定仍读取原始数据。",
+      dataRepairBasinResult: "本流域的修复结果",
+      dataRepairBasinCounts: "已插补 {filled} 个值，仍有 {remaining} 个缺测或无效值。",
+      dataRepairBasinSkipped: "没有符合规则的插补点。",
+      dataRepairBoundary: "{variable}有 {steps} 步首尾缺测或无效值，最长一段 {period}（{longest} 步）。",
+      dataRepairLongGap: "{variable}有 {steps} 步落在超过 3 步的内部缺口，最长一段 {period}（{longest} 步）。",
+      dataRepairBasinAdvice: "使用原始数据率定时，可先按上方连续有效时段复查。",
+      dataRepairOpen: "打开修复产物",
+      dataRepairRunning: "正在修复内部缺口…",
+      dataRepairProgress: "已处理 {done}/{total} 个流域",
+      dataRepairStop: "停止修复",
+      dataAdjustAll: "批量调整首尾时段",
+      dataAdjustRunning: "正在复查调整后的时段…",
+      dataAdjustDone: "已复查 {total} 个流域，{confirmed} 个流域的可用时段已保存。",
+      dataAuditConfirmedRange: "复核已通过",
+      dataAuditConfirmedHelp: "绿色状态对应下方已复核时段。",
+      dataAuditPickVariables: "核查变量",
+      dataAuditNoVariables: "请至少选择一个变量。",
+      wizardConfirmedPeriods: "已复核时段",
+      wizardConfirmedAuto: "自动选择时段",
+      dataQualityClearFilters: "清除筛选",
+      dataQualityNoMatch: "当前筛选条件下没有流域",
+      dataQualityFilterStatus: "按质量状态筛选",
+      dataQualityDuration: "最低连续时长",
+      dataQualityAnyDuration: "不限连续时长",
+      dataQualityYears: "约 {n} 年以上",
+      dataQualityCount: "{n} 个流域",
+      dataQualityChecked: "已核查 {n} 个流域",
+      dataQualityNextRange: "下次核查时段",
+      dataQualityVariables: "核查变量",
+      dataQualityLegacy: "旧报告缺少连续时段数据，重新核查可补齐。",
+      dataQualityFirst: "核查完成后可按状态或连续时长筛选，并查看单个流域的报告。",
       dataSize: "大小",
       dataIntegrity: "完整性核查",
       dataDirectoryReadable: '目录可读',
@@ -130,11 +177,9 @@
       dataDatasetInfo: '变量与目录',
       dataRename: '修改显示名',
       dataRecheckScope: '单流域复核',
-      dataRecheckHistory: '单流域复核记录',
       dataRecheckSamePeriod: '复查原时段',
       dataRecheckInputPeriod: '复查所填时段',
       dataRecheckSubmit: '复查此时段',
-      dataUseBasinForCalibration: '用此时段配置率定',
       dataCalibrationPetSource: '当前 CAMELS-CH 读取器无法向模型提供潜在蒸散发时序。率定请选含降水、潜在蒸散和径流的自制目录或其他数据集。',
       dataCalibrationModelNext: '已带入流域 {basin} 的核查时段。选择兼容模型后开始配置。',
       dataCalibrationStepMismatch: '这个模型不支持已核查的 {unit} 步长。',
@@ -150,7 +195,7 @@
       wizardData_unknown: '本时段未核对',
       wizardDataReviewAction: '去数据页复查',
       wizardDataBlockedSelection: '请取消选择缺少率定输入的流域，或补齐数据后复查。',
-      dataUsability: "流域可用性",
+      dataUsability: "流域数据质量",
       dataRunIntegrity: "检查文件",
       dataRunUsability: "核查全部流域",
       dataIntegrityText: "对照已知发行清单或本地目录约定，检查必要文件和流域是否齐全。",
@@ -528,6 +573,53 @@
       downloadPhase_registering: "Registering the dataset",
       downloadCleaned: "Download cache cleared.",
       dataAuditPage: "Basin results page",
+      dataQualityFull: "Full coverage",
+      dataQualityPartial: "Partial coverage",
+      dataQualityGaps: "Gaps or issues",
+      dataQualityNone: "No valid data",
+      dataQualityRead: "Read failed",
+      dataQualityLimited: "Missing variables",
+      dataQualityUnknown: "Continuity unconfirmed",
+      dataQualityLongest: "Longest continuous period",
+      dataQualityDetail: "Basin details",
+      dataQualitySettings: "Check settings",
+      dataRepairOne: "Repair internal gaps",
+      dataRepairAll: "Repair invalid values in bulk",
+      dataRepairScope: "Fill internal gaps of up to 3 steps bounded by valid values, including invalid negative values. Outputs are saved as artifacts.",
+      dataRepairDone: "Checked {total} basins and filled {filled} values in {repaired} basins.",
+      dataRepairTally: "{complete} basins have no gaps in the checked period. No interpolated output was produced for {unchanged}.",
+      dataRepairSourceStatus: "Repairs were saved to an artifact copy. The basin list and calibration use the original data.",
+      dataRepairBasinResult: "Repair result for this basin",
+      dataRepairBasinCounts: "Filled {filled} values. {remaining} values are still missing or invalid.",
+      dataRepairBasinSkipped: "No values were eligible for interpolation.",
+      dataRepairBoundary: "{variable} has {steps} missing or invalid boundary steps. Longest: {period} ({longest} steps).",
+      dataRepairLongGap: "{variable} has {steps} steps in internal gaps longer than 3 steps. Longest: {period} ({longest} steps).",
+      dataRepairBasinAdvice: "Recheck the continuous period above before calibrating with the original data.",
+      dataRepairOpen: "Open repair artifacts",
+      dataRepairRunning: "Repairing internal gaps…",
+      dataRepairProgress: "{done}/{total} basins processed",
+      dataRepairStop: "Stop repair",
+      dataAdjustAll: "Adjust coverage periods in bulk",
+      dataAdjustRunning: "Rechecking adjusted periods…",
+      dataAdjustDone: "Rechecked {total} basins and saved verified periods for {confirmed}.",
+      dataAuditConfirmedRange: "Recheck passed",
+      dataAuditConfirmedHelp: "The green status applies to the verified dates below.",
+      dataAuditPickVariables: "Variables to check",
+      dataAuditNoVariables: "Select at least one variable.",
+      wizardConfirmedPeriods: "Verified periods",
+      wizardConfirmedAuto: "Select a period automatically",
+      dataQualityClearFilters: "Clear filters",
+      dataQualityNoMatch: "No basins match these filters",
+      dataQualityFilterStatus: "Filter by quality status",
+      dataQualityDuration: "Minimum continuous duration",
+      dataQualityAnyDuration: "Any duration",
+      dataQualityYears: "About {n}+ years",
+      dataQualityCount: "{n} basins",
+      dataQualityChecked: "{n} basins checked",
+      dataQualityNextRange: "Next check period",
+      dataQualityVariables: "Variables checked",
+      dataQualityLegacy: "Older reports may lack continuity data. Run a new check to fill it in.",
+      dataQualityFirst: "After the check, filter by status or duration and review individual basins.",
       dataSize: "Size",
       dataIntegrity: "Completeness",
       dataDirectoryReadable: 'Folder readable',
@@ -535,11 +627,9 @@
       dataDatasetInfo: 'Variables and folder',
       dataRename: 'Rename for display',
       dataRecheckScope: 'Basin recheck',
-      dataRecheckHistory: 'Basin recheck history',
       dataRecheckSamePeriod: 'Recheck original dates',
       dataRecheckInputPeriod: 'Recheck entered dates',
       dataRecheckSubmit: 'Recheck these dates',
-      dataUseBasinForCalibration: 'Use these dates for calibration',
       dataCalibrationPetSource: 'The current CAMELS-CH reader cannot supply a PET time series to the model. Use a custom or other dataset with precipitation, PET, and streamflow for calibration.',
       dataCalibrationModelNext: 'Checked dates for basin {basin} are selected. Choose a compatible model to continue.',
       dataCalibrationStepMismatch: 'This model does not support the checked {unit} step.',
@@ -555,7 +645,7 @@
       wizardData_unknown: 'These dates are unchecked',
       wizardDataReviewAction: 'Recheck in Data',
       wizardDataBlockedSelection: 'Deselect basins with missing inputs, or complete the data and recheck.',
-      dataUsability: "Basin usability",
+      dataUsability: "Basin data quality",
       dataRunIntegrity: "Check files",
       dataRunUsability: "Check all basins",
       dataIntegrityText: "Compare the local files and basin inventory with the known release or local layout.",
@@ -3382,6 +3472,53 @@ function modelTimeLabel(item, t) {
       '.hyd-vartag::before{content:"";position:absolute;left:50%;bottom:calc(100% - 1px);transform:translate(-50%,0);border:4px solid transparent;border-top-color:var(--hyd-float,#222);pointer-events:none;opacity:0;transition:opacity .15s ease;z-index:200;}' +
       '.hyd-vartag:hover::before,.hyd-vartag:focus-visible::before{opacity:1;transition-delay:.3s;}' +
       '.hyd-audit-stack,.hyd-audit-section,.hyd-audit-report{min-width:0;display:grid;gap:8px;}' +
+      '.hyd-quality-section{gap:12px;}.hyd-audit-section.hyd-quality-section h3{font-size:16px;line-height:1.35;}' +
+      '.hyd-quality-section .hyd-audit-report{gap:12px;}' +
+      '.hyd-quality-meta{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;' +
+      'background:var(--hyd-sunken);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--hyd-fg2);}' +
+      '.hyd-quality-meta strong{color:var(--hyd-fg);font-size:14px;}.hyd-quality-meta>div{flex-basis:100%;}' +
+      '.hyd-quality-section .hyd-audit-dates,.hyd-quality-history{padding:9px 11px;border:1px solid var(--hyd-line2);border-radius:8px;}' +
+      '.hyd-quality-section .hyd-audit-dates summary,.hyd-quality-history summary{font-size:12px;font-weight:650;cursor:pointer;color:var(--hyd-fg);}' +
+      '.hyd-quality-section .hyd-audit-dates[open]>summary,.hyd-quality-history[open]>summary{margin-bottom:10px;}' +
+      '.hyd-quality-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.6rem),1fr));gap:6px;}' +
+      '.hyd-quality-stat{font:inherit;display:grid;gap:3px;text-align:start;min-width:0;border:1px solid var(--hyd-line2);' +
+      'border-radius:8px;padding:7px 8px;background:var(--hyd-panel);color:var(--hyd-fg2);cursor:pointer;font-size:11px;}' +
+      '.hyd-quality-stat strong{font-size:20px;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--hyd-fg);}' +
+      '.hyd-quality-stat:disabled{opacity:.58;cursor:default;}' +
+      '.hyd-quality-stat.ok>span{color:var(--hyd-ok);}.hyd-quality-stat.info>span,.hyd-tag.info{color:var(--hyd-brand);}' +
+      '.hyd-quality-stat.warn>span{color:var(--hyd-warn);}.hyd-quality-stat.bad>span{color:var(--hyd-bad);}' +
+      '.hyd-quality-stat[aria-pressed=true]{' +
+      'border-color:var(--hyd-brand);background:var(--hyd-brand-soft);color:var(--hyd-fg);}' +
+      '.hyd-quality-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:8px;align-items:start;}' +
+      '.hyd-quality-results{overflow-anchor:none;}' +
+      '.hyd-quality-pagination{display:grid;grid-template-columns:auto minmax(5em,auto) auto;justify-content:start;}' +
+      '.hyd-quality-pagination>span{text-align:center;font-variant-numeric:tabular-nums;}' +
+      '.hyd-audit-variables{margin:10px 0 0;padding:8px 10px;border:1px solid var(--hyd-line2);border-radius:7px;min-width:0;' +
+      'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:6px 12px;}' +
+      '.hyd-audit-variables legend,.hyd-audit-variables label{font-size:12px;color:var(--hyd-fg2);}' +
+      '.hyd-audit-variables label{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere;}' +
+      '.hyd-quality-list,.hyd-quality-basin{display:grid;gap:12px;min-width:0;padding:12px;border:1px solid var(--hyd-line2);border-radius:9px;}' +
+      '.hyd-quality-results header>strong{font-size:14px;}.hyd-quality-results header>.hyd-note{font-size:12px;}' +
+      '.hyd-quality-toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));align-items:center;gap:10px;}' +
+      '.hyd-quality-toolbar :is(input,select){width:100%;min-width:0;font-size:12px;}' +
+      '.hyd-quality-active{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}' +
+      '.hyd-quality-empty{padding:10px 0;color:var(--hyd-fg2);font-size:12px;}' +
+      '.hyd-quality-history[open]{display:grid;gap:9px;}.hyd-quality-history>input{width:100%;min-width:0;}' +
+      '.hyd-quality-rows{display:grid;gap:2px;}.hyd-quality-row{display:grid;grid-template-columns:minmax(0,1fr) auto;' +
+      'align-items:center;gap:2px 6px;min-width:0;width:100%;text-align:start;font:inherit;font-size:12px;' +
+      'color:var(--hyd-fg);border:1px solid transparent;border-bottom-color:var(--hyd-line);border-radius:5px;background:transparent;padding:5px 6px;cursor:pointer;}' +
+      '.hyd-quality-row>small{grid-column:1/-1;}.hyd-quality-row>strong{overflow-wrap:anywhere;}' +
+      '.hyd-quality-row:hover,.hyd-quality-row[aria-pressed=true]{background:var(--hyd-brand-soft);border-color:var(--hyd-line2);}' +
+      '.hyd-quality-row[aria-pressed=true]{border-inline-start-color:var(--hyd-brand);}' +
+      '.hyd-quality-row.is-verified{border-inline-start-color:var(--hyd-ok);}' +
+      '.hyd-quality-row.is-verified:not([aria-pressed=true]){background:color-mix(in srgb,var(--hyd-ok) 7%,var(--hyd-panel));}' +
+      '.hyd-quality-repair{border-top:1px solid var(--hyd-line);padding-top:10px;display:grid;justify-items:start;gap:6px;}' +
+      '.hyd-quality-repair .hyd-audit-progress,.hyd-quality-repair .hyd-audit-recheck-result{width:100%;}' +
+      '.hyd-quality-basin{font-size:12px;line-height:1.55;}.hyd-quality-period{display:grid;gap:5px;background:var(--hyd-sunken);padding:9px;border-radius:7px;}' +
+      '.hyd-quality-period strong{font-size:14px;font-variant-numeric:tabular-nums;}' +
+      '.hyd-quality-period small,.hyd-quality-track-dates{color:var(--hyd-fg2);}.hyd-quality-track{position:relative;height:8px;' +
+      'border-radius:4px;background:var(--hyd-line2);overflow:hidden;}.hyd-quality-track span{position:absolute;inset-block:0;background:var(--hyd-brand);}' +
+      '.hyd-quality-track-dates{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;font-size:10px;font-variant-numeric:tabular-nums;}' +
       '.hyd-data-quality-title{margin:0;color:var(--hyd-fg);font-size:14px;}' +
       '.hyd-audit-section,.hyd-audit-focus{border:1px solid var(--hyd-line);border-radius:10px;padding:11px 12px;}' +
       '.hyd-audit-focus{display:grid;gap:8px;background:var(--hyd-brand-soft);}' +
@@ -4955,6 +5092,9 @@ function modelTimeLabel(item, t) {
         streamflow: 'dataAuditFlow',
       };
       var auditStatusTone = { ready: 'ok', review: 'warn', blocked: 'bad' };
+      function auditVariableLabel(name, t) {
+        return auditVariables[name] ? t(auditVariables[name]) : describeVariable(name)[readLocale()];
+      }
       var auditAdviceByReason = {
         read: 'dataAuditAdviceRead', variables: 'dataAuditAdviceVariables', empty: 'dataAuditAdviceEmpty',
         'time-grid': 'dataAuditAdviceGrid', 'no-usable-steps': 'dataAuditAdviceOverlap',
@@ -4967,7 +5107,7 @@ function modelTimeLabel(item, t) {
       function basinAuditIssues(row, t) {
         var issues = row.reason ? [t('dataReason_' + row.reason)] : [];
         if (row.missingVariables?.length) {
-          issues.push(row.missingVariables.map(function (name) { return t(auditVariables[name] || name); }).join(' / '));
+            issues.push(row.missingVariables.map(function (name) { return auditVariableLabel(name, t); }).join(' / '));
         }
         if (row.message) issues.push(row.message);
         // 结构性缺测的可选变量（如 CAMELS-CH 观测版无 PET 时序）：单独说明，不按「缺测 N 步」误报。
@@ -4977,9 +5117,9 @@ function modelTimeLabel(item, t) {
             name: optionalMissing.map(function (key) { return t(auditVariables[key] || key); }).join(' / '),
           }));
         }
-        Object.keys(auditVariables).forEach(function (key) {
+        new Set([...Object.keys(row.missing || {}), ...Object.keys(row.negative || {})]).forEach(function (key) {
           if (optionalMissing.indexOf(key) >= 0) return;
-          var name = t(auditVariables[key]);
+          var name = auditVariableLabel(key, t);
           var missing = row.missing?.[key];
           var outside = row.outsideCoverage?.[key];
           var negative = row.negative?.[key];
@@ -5017,7 +5157,8 @@ function modelTimeLabel(item, t) {
       function basinAuditAdvice(row, t) {
         var advice = [];
         var optional = row.optionalMissing || [];
-        var keys = Object.keys(auditVariables).filter(function (key) { return !optional.includes(key); });
+        var keys = [...new Set([...Object.keys(row.missing || {}), ...Object.keys(row.negative || {})])]
+          .filter(key => !optional.includes(key));
         if (auditAdviceByReason[row.reason]) advice.push(t(auditAdviceByReason[row.reason]));
         if (optional.length) advice.push(t('dataAuditAdviceOptional'));
         if (keys.some(function (key) { return row.outsideCoverage?.[key] > 0; })) advice.push(t('dataAuditAdviceOutside'));
@@ -5057,6 +5198,30 @@ function modelTimeLabel(item, t) {
         return real(a) && real(b) ? null : 'invalid';
       }
 
+      var basinQualityLabels = {
+        full: 'dataQualityFull', partial: 'dataQualityPartial', gaps: 'dataQualityGaps',
+        none: 'dataQualityNone', read: 'dataQualityRead', limited: 'dataQualityLimited', unknown: 'dataQualityUnknown',
+      };
+      var basinQualityTone = { full: 'ok', partial: 'info', gaps: 'warn', none: 'bad', read: 'bad', limited: 'warn' };
+
+      function basinQuality(row) {
+        var range = periodDays(row.continuousUsableRange) > 0 ? row.continuousUsableRange : null;
+        var timingIssue = row.duplicate || row.invalidTime || row.outOfOrder || row.offGrid;
+        var hasNegative = Object.values(row.negative || {}).some(n => n > 0);
+        var status;
+        if (row.reason === 'read') status = 'read';
+        else if (row.reason === 'variables' || row.missingVariables?.length || row.optionalMissing?.length) status = 'limited';
+        else if (row.reason === 'time-grid') status = 'unknown';
+        else if (row.status === 'blocked' || row.usableSteps === 0) status = 'none';
+        else if (timingIssue || hasNegative) status = 'gaps';
+        else if (row.status === 'ready' || (row.steps > 0 && row.usableSteps === row.steps)) status = 'full';
+        else if (range && row.continuousUsableSteps > 0) {
+          status = row.continuousUsableSteps === row.usableSteps ? 'partial' : 'gaps';
+        } else status = 'unknown';
+        if (status === 'full' && periodDays(row.window) > 0) range = row.window;
+        return { row, status, range, days: row.unit === '1D' && range ? periodDays(range) : 0 };
+      }
+
       function DatasetAudit(props) {
         var t = props.t;
         var id = props.dataset.id;
@@ -5069,6 +5234,12 @@ function modelTimeLabel(item, t) {
         var [search, setSearch] = React.useState(props.focus?.basinId || '');
         var [page, setPage] = React.useState(0);
         var [filter, setFilter] = React.useState('all');
+        var [minDays, setMinDays] = React.useState(0);
+        var [selected, setSelected] = React.useState(props.focus?.basinId || '');
+        var baselineVariables = Object.keys(auditVariables);
+        var [variables, setVariables] = React.useState(baselineVariables);
+        var datasetVariableNames = adaptVariables(props.dataset.variables).map(variable => variable.name);
+        var variableOptions = Array.from(new Set(baselineVariables.concat(datasetVariableNames)));
         var [customRange, setCustomRange] = React.useState(props.focus?.range || null);
         // 日期不合法时的临时红字提示：贴在「调整核查日期」旁边，下一次点击核查就清掉。
         var [dateError, setDateError] = React.useState(null);
@@ -5083,7 +5254,7 @@ function modelTimeLabel(item, t) {
         var rechecks = audits.rechecks || {};
         var releaseBlocked = props.dataset.reader === 'camels_ch' && props.dataset.ready === false;
         var [start, end] = customRange || coverage || ['', ''];
-        var running = pending !== null || [audits.integrity, audits.usability, ...Object.values(rechecks)].some(function (audit) {
+        var running = pending !== null || [audits.integrity, audits.usability, audits.repair, audits.adjustment, ...Object.values(rechecks)].some(function (audit) {
           return audit && audit.status === 'running';
         });
         function recheckKey(row) {
@@ -5145,16 +5316,21 @@ function modelTimeLabel(item, t) {
             setDateError(t(problem === 'invalid' ? 'dataAuditDateInvalid' : 'dataAuditDateIncomplete'));
             return;
           }
+          if (which === 'usability' && !variables.length) {
+            setFailure(t('dataAuditNoVariables'));
+            return;
+          }
           setFailure(null);
           setPending(which);
           setPage(0);
-          apiDataPost('/dataset-audit-start', { dataset: id, kind: kind, timeRange: range || undefined }).then(function (body) {
+          apiDataPost('/dataset-audit-start', { dataset: id, kind: kind, timeRange: range || undefined,
+            ...(which === 'usability' ? { variables } : {}) }).then(function (body) {
             setAudits(function (previous) { return Object.assign({}, previous, { [which]: body.audit }); });
           }).catch(function (error) {
             setFailure(errorText(error));
           }).finally(function () { setPending(null); });
         }
-        function runRecheck(row, range) {
+        function runRecheck(row, range, selectedVariables) {
           if (auditDateProblem(range) || !range?.[0] || !range?.[1] || range[0] > range[1]) {
             setDateError(t('dataAuditDateInvalid'));
             return;
@@ -5165,7 +5341,7 @@ function modelTimeLabel(item, t) {
           setPending(key);
           setPendingRange(range);
           apiDataPost('/dataset-audit-start', { dataset: id, kind: 'recheck_basin', basinId: row.id, timeUnit: row.unit,
-            timeRange: range }).then(function (body) {
+            timeRange: range, ...(selectedVariables ? { variables: selectedVariables } : {}) }).then(function (body) {
             setAudits(function (previous) {
               return { ...previous, rechecks: { ...previous.rechecks, [key]: body.audit } };
             });
@@ -5173,21 +5349,70 @@ function modelTimeLabel(item, t) {
             setFailure(errorText(error));
           }).finally(function () { setPending(null); });
         }
-        function calibrationButton(row) {
-          return props.onCalibrate && row.status === 'ready' && (row.unit === '1D' || row.unit === '1h') && periodDays(row.window) >= 395
-            ? h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini',
-              onClick: function () { props.onCalibrate({ dataset: id, basinId: row.id, timeUnit: row.unit, range: row.window }); },
-            }, t('dataUseBasinForCalibration')) : null;
+        function canAdjustPeriod(row) {
+          return row.continuousUsableRange?.length === 2 && row.continuousUsableSteps > 0 &&
+            row.continuousUsableSteps === row.usableSteps && row.usableSteps < row.steps;
         }
-        function progress(audit) {
+        function repairable(row) {
+          return !canAdjustPeriod(row) && !row.reason && !row.optionalMissing?.length && !row.duplicate && !row.invalidTime && !row.outOfOrder && !row.offGrid &&
+            (Object.entries(row.missing || {}).some(([name, count]) => count > (row.outsideCoverage?.[name] || 0)) ||
+              Object.values(row.negative || {}).some(count => count > 0));
+        }
+        function startDataTreatment(action, row, unit) {
+          setFailure(null);
+          setPending(action);
+          apiDataPost('/dataset-audit-start', { kind: action === 'adjustment' ? 'adjust_usability' : 'repair_usability', dataset: id, timeUnit: unit,
+            ...(row ? { basinId: row.id } : {}) }).then(function (body) {
+            setAudits(previous => ({ ...previous, [action]: body.audit }));
+          }).catch(function (error) { setFailure(errorText(error)); })
+            .finally(function () { setPending(null); });
+        }
+        function treatmentResult(action) {
+          var audit = audits[action];
+          var adjusting = action === 'adjustment';
+          var progressMessage = adjusting ? 'dataAdjustRunning' : 'dataRepairRunning';
+          if (pending === action) return progress(null, progressMessage);
+          if (!audit) return null;
+          if (audit.status === 'running') return h(Frag, null, progress(audit, progressMessage),
+            h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: cancelling,
+              onClick: function () { cancel(); } }, t(adjusting ? 'dataAuditStop' : 'dataRepairStop')));
+          if (audit.status !== 'done') return report(action, audit);
+          var result = audit.result;
+          if (!result) return null;
+          return h('div', { className: 'hyd-audit-recheck-result', role: 'status' },
+            h('p', null, fillText(t(adjusting ? 'dataAdjustDone' : 'dataRepairDone'), result)),
+            !adjusting && result.outcomes ? h('p', null, fillText(t('dataRepairTally'), result)) : null,
+            !adjusting ? h('p', { className: 'hyd-note' }, t('dataRepairSourceStatus')) : null,
+            result.artifact ? h('button', { className: 'hyd-btn ghost hyd-mini', type: 'button',
+              onClick: function () { apiPost('/reveal', { artifactId: result.artifact })
+                .catch(error => setFailure(errorText(error))); } }, t('dataRepairOpen')) : null);
+        }
+        function basinRepairResult(row, range) {
+          var result = audits.repair?.status === 'done' ? audits.repair.result : null;
+          var outcome = result?.outcomes?.find(item => item.id === row.id && item.unit === row.unit);
+          if (!outcome) return null;
+          return h('div', { className: 'hyd-audit-recheck-result' },
+            h('strong', null, t('dataRepairBasinResult')),
+            outcome.window ? h('span', { className: 'hyd-note' }, periodText(outcome.window)) : null,
+            outcome.remaining !== null ? h('p', null, fillText(t('dataRepairBasinCounts'), outcome)) : null,
+            outcome.reason ? h('p', null, outcome.message || t('dataReason_' + outcome.reason)) :
+              !outcome.filled ? h('p', null, t('dataRepairBasinSkipped')) : null,
+            outcome.gaps?.length ? h('ul', { className: 'hyd-audit-issues' }, outcome.gaps.map(gap =>
+              h('li', { key: gap.variable + ':' + gap.reason }, fillText(t(gap.reason === 'boundary' ? 'dataRepairBoundary' : 'dataRepairLongGap'), {
+                variable: auditVariableLabel(gap.variable, t), steps: gap.steps, longest: gap.longest,
+                period: periodText(gap.window.map(date => row.unit === '1D' ? date.slice(0, 10) : date.replace('T', ' '))),
+              })))) : null,
+            range && outcome.remaining > 0 ? h('p', { className: 'hyd-note' }, t('dataRepairBasinAdvice')) : null);
+        }
+        function progress(audit, message) {
           var total = audit && audit.total > 0 ? audit.total : null;
           return h('div', { className: 'hyd-audit-progress', role: 'status' },
             h('span', { className: 'hyd-audit-spinner', 'aria-hidden': true }),
-            h('span', null, total === null ? t('dataAuditReading') : fillText(t('dataAuditProgress'), {
+            h('span', null, total === null ? t(message || 'dataAuditReading') : (message ? t(message) + ' ' : '') + fillText(t(message === 'dataRepairRunning' ? 'dataRepairProgress' : 'dataAuditProgress'), {
               done: String(audit.done), total: String(total),
             })),
-            h('progress', total === null ? { 'aria-label': t('dataAuditReading') } : {
-              value: audit.done, max: total, 'aria-label': t('dataUsability'),
+            h('progress', total === null ? { 'aria-label': t(message || 'dataAuditReading') } : {
+              value: audit.done, max: total, 'aria-label': t(message || 'dataUsability'),
             }),
           );
         }
@@ -5200,9 +5425,15 @@ function modelTimeLabel(item, t) {
             onClick: function () { run('check_integrity'); } }, t('dataRunIntegrity'));
         }
         function usableSteps(row) {
-          return row.steps > 0 ? h('span', null, fillText(t(row.optionalMissing?.length ? 'dataAuditPartialSteps' : 'dataAuditUsableSteps'), {
+          return row.steps > 0 ? h('span', null, fillText(t('dataAuditPartialSteps'), {
             usable: String(row.usableSteps), total: String(row.steps),
           })) : null;
+        }
+        function formatAuditTime(value) {
+          var date = new Date(value);
+          return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(readLocale() === 'zh' ? 'zh-CN' : 'en', {
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+          });
         }
         function recheckResult(row) {
           var key = recheckKey(row);
@@ -5210,11 +5441,12 @@ function modelTimeLabel(item, t) {
           var starting = pending === key;
           if (!audit && !starting) return null;
           var outcome = !starting && audit?.result?.results?.find(function (item) { return item.id === row.id && item.unit === row.unit; });
+          var quality = outcome ? basinQuality(outcome) : null;
           var range = starting ? pendingRange : audit.timeRange;
           var issues = outcome ? basinAuditIssues(outcome, t) : [];
           return h('div', { className: 'hyd-audit-recheck-result', 'aria-live': 'polite' },
             h('div', null, h('strong', null, t('dataAuditRecheckResult')),
-              outcome ? h('span', { className: 'hyd-tag ' + auditStatusTone[outcome.status] }, t('dataBasin_' + outcome.status)) : null,
+              quality ? h('span', { className: 'hyd-tag ' + (basinQualityTone[quality.status] || '') }, t(basinQualityLabels[quality.status])) : null,
             ),
             h('span', { className: 'hyd-note' }, periodText(range)),
             starting || audit.status === 'running' ? h(Frag, null,
@@ -5224,45 +5456,46 @@ function modelTimeLabel(item, t) {
             ) : outcome ? h(Frag, null, usableSteps(outcome),
               issues.length ? h('ul', { className: 'hyd-audit-issues' }, issues.map(function (issue, index) {
                 return h('li', { key: index }, issue);
-              })) : null, calibrationButton(outcome),
+              })) : null,
             ) : h('span', { role: audit.status === 'failed' ? 'alert' : 'status' }, audit.message || t('dataUsabilityUnknown')),
-            !starting && audit.at ? h('small', { className: 'hyd-note dim' }, t('dataCheckedAt') + ' ' + String(audit.at).slice(0, 16).replace('T', ' ')) : null,
+            !starting && audit.at ? h('small', { className: 'hyd-note dim' }, t('dataCheckedAt') + ' ' + formatAuditTime(audit.at)) : null,
           );
         }
-        function reviewDetails(row, reportRange) {
+        function reviewDetails(row, reportRange, candidate, reportVariables) {
           var issues = basinAuditIssues(row, t);
           var advice = basinAuditAdvice(row, t);
-          var candidate = row.continuousUsableRange;
           var days = Array.isArray(candidate) && candidate.length === 2 ? periodDays(candidate) : 0;
           var checkFiles = row.reason === 'read' || row.reason === 'variables';
           var key = recheckKey(row);
           var rechecking = pending === key || rechecks[key]?.status === 'running';
-          return h('details', { className: 'hyd-audit-review' },
-            h('summary', null, t('dataAuditReviewDetails') + (issues.length ? ' · ' + issues[0] : '')),
-            h('div', { className: 'hyd-audit-review-body' },
+          return h('div', { className: 'hyd-audit-review-body' },
+              issues.length ? h('strong', null, t('dataAuditReviewDetails')) : null,
               issues.length ? h('ul', { className: 'hyd-audit-issues' }, issues.map(function (issue, index) {
                 return h('li', { key: index }, issue);
               })) : null,
-              h('strong', null, t('dataAuditAdviceTitle')),
-              h('ul', { className: 'hyd-audit-issues' }, advice.map(function (item, index) {
-                return h('li', { key: index }, item);
-              })),
-              days > 0 ? h('div', { className: 'hyd-audit-recheck' },
-                h('span', null, fillText(t('dataAuditContinuousRange'), { period: periodText(candidate), days: days })),
-                days < 365 && !row.shortDailyWindow ? h('span', null, t('dataAuditContinuousShort')) : null,
-                h('button', { type: 'button', className: 'hyd-btn hyd-mini accent', disabled: running || !hasFetch() || !hostReady,
-                  onClick: function () { runRecheck(row, candidate); } }, t(rechecking ? 'dataAuditRecheckRunning' : 'dataAuditRunSuggestedRange')),
-              ) : null,
+              issues.length ? h('details', { className: 'hyd-audit-review' },
+                h('summary', null, t('dataAuditAdviceTitle')),
+                h('ul', { className: 'hyd-audit-issues' }, advice.map(function (item, index) {
+                  return h('li', { key: index }, item);
+                }))) : null,
               h('div', { className: 'hyd-audit-advice-actions' },
-                (customRange || reportRange || row.window || coverage) ? h('button', { type: 'button', className: 'hyd-btn hyd-mini',
+                days > 0 ? h('button', { type: 'button', className: 'hyd-btn hyd-mini accent',
                   disabled: running || !hasFetch() || !hostReady,
-                  onClick: function () { runRecheck(row, customRange || reportRange || row.window || coverage); },
+                  onClick: function () { runRecheck(row, candidate, reportVariables); } }, t(rechecking ? 'dataAuditRecheckRunning' : 'dataAuditRunSuggestedRange')) : null,
+                repairable(row) ? h('button', { type: 'button', className: 'hyd-btn hyd-mini',
+                  disabled: running || !hasFetch() || !hostReady,
+                  onClick: function () { startDataTreatment('repair', row, row.unit); } }, t('dataRepairOne')) : null,
+                (!days || customRange) && (customRange || reportRange || row.window || coverage) ? h('button', { type: 'button', className: 'hyd-btn hyd-mini',
+                  disabled: running || !hasFetch() || !hostReady,
+                  onClick: function () { runRecheck(row, customRange || reportRange || row.window || coverage, reportVariables); },
                 }, t(customRange ? 'dataRecheckInputPeriod' : 'dataRecheckSamePeriod')) : null,
                 checkFiles ? integrityButton() : null,
-                openFolderButton(),
+                checkFiles ? openFolderButton() : null,
               ),
-            ),
           );
+        }
+        function qualityTag(item) {
+          return h('span', { className: 'hyd-tag ' + (basinQualityTone[item.status] || '') }, t(basinQualityLabels[item.status]));
         }
         function report(kind, audit) {
           if (!audit) return null;
@@ -5277,7 +5510,7 @@ function modelTimeLabel(item, t) {
               onClick: function () { cancel(); } }, t('dataAuditStop')));
           var result = audit.result;
           if (!result) return null;
-          var checkedAt = h('small', { className: 'hyd-note dim' }, audit.at ? t('dataCheckedAt') + ' ' + String(audit.at).slice(0, 16).replace('T', ' ') : '');
+          var checkedAt = h('small', { className: 'hyd-note dim' }, audit.at ? t('dataCheckedAt') + ' ' + formatAuditTime(audit.at) : '');
           if (result.status === 'unverified') return h('div', { className: 'hyd-audit-notice', role: 'status' },
             h('strong', null, t(kind === 'integrity' ? 'dataIntegrityUnverified' : 'dataUsability')),
             h('p', null, t(kind === 'integrity' ? 'dataIntegrityUnknown'
@@ -5304,74 +5537,138 @@ function modelTimeLabel(item, t) {
           }
           var scopes = Array.from(new Set((result.results || []).map(function (row) { return row.unit; })));
           var step = scopes.includes(auditStep) ? auditStep : scopes.includes('1D') ? '1D' : scopes[0];
-          var scopedRows = (result.results || []).filter(function (row) { return row.unit === step; });
-          var counts = { ready: 0, review: 0, blocked: 0 };
-          scopedRows.forEach(function (row) { counts[row.status] += 1; });
-          var rows = scopedRows.filter(function (row) {
-            return (filter === 'all' || row.status === filter) && row.id.toLowerCase().includes(search.trim().toLowerCase());
+          var reportVariables = result.variables || baselineVariables;
+          var confirmed = new Map();
+          var confirmedWindows = new Map();
+          // Also read the latest recheck itself when the host predates confirmed periods.
+          var latest = Object.values(rechecks).flatMap(function (audit) {
+            if (audit?.status !== 'done') return [];
+            var names = audit.result?.variables || baselineVariables;
+            return (audit.result?.results || []).filter(row => row.window && basinQuality(row).status === 'full')
+              .map(row => ({ id: row.id, unit: row.unit, window: row.window, variables: names }));
           });
-          var pageSize = 20;
+          [...(audits.confirmed || []), ...latest].forEach(function (entry) {
+            if (entry.unit !== step || !reportVariables.every(name => entry.variables.includes(name))) return;
+            var windows = confirmedWindows.get(entry.id);
+            if (windows) windows.push(entry.window);
+            else confirmedWindows.set(entry.id, [entry.window]);
+            var previous = confirmed.get(entry.id);
+            if (!previous || periodDays(entry.window) > periodDays(previous.window)) confirmed.set(entry.id, entry);
+          });
+          var scoped = (result.results || []).filter(row => row.unit === step).map(function (row) {
+            var item = basinQuality(row);
+            var entry = confirmed.get(row.id);
+            if (!entry || item.status === 'full') return item;
+            return { ...item, status: 'full', confirmed: entry, range: entry.window,
+              days: row.unit === '1D' ? periodDays(entry.window) : 0 };
+          });
+          var repairCount = scoped.filter(item => repairable(item.row)).length;
+          var adjustCount = scoped.filter(function (item) {
+            if (!canAdjustPeriod(item.row)) return false;
+            var range = item.row.continuousUsableRange;
+            return !(confirmedWindows.get(item.row.id) || []).some(checked => checked[0] <= range[0] && checked[1] >= range[1]);
+          }).length;
+          var counts = Object.fromEntries(Object.keys(basinQualityLabels).map(key => [key, 0]));
+          scoped.forEach(item => { counts[item.status]++; });
+          var categories = Object.keys(counts).filter(key => ['full', 'partial', 'gaps', 'none'].includes(key) || counts[key]);
+          var activeFilter = counts[filter] > 0 ? filter : 'all';
+          var query = search.trim().toLowerCase();
+          var rows = scoped.filter(item => (activeFilter === 'all' || item.status === activeFilter) &&
+            item.row.id.toLowerCase().includes(query) && (step !== '1D' || item.days >= minDays));
+          var pageSize = 5;
           var lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
           var visiblePage = Math.min(page, lastPage);
+          var visibleRows = rows.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize);
+          var active = rows.find(item => item.row.id === selected) || rows[0];
+          var filtered = activeFilter !== 'all' || query || (step === '1D' && minDays > 0);
+          function clearFilters() {
+            setFilter('all'); setSearch(''); setMinDays(0); setPage(0);
+          }
+          var checkedVariables = reportVariables.map(name => auditVariableLabel(name, t)).join(' · ');
           return h('div', { className: 'hyd-audit-report' },
+            h('div', { className: 'hyd-quality-meta' },
+              h('strong', null, fillText(t('dataQualityChecked'), { n: scoped.length })),
+              checkedAt,
+              h('div', null, result.timeRange ? t('dataAuditReportRange') + ' · ' + periodText(result.timeRange) : t('dataUsabilityOverlap')),
+              h('div', null, t('dataQualityVariables') + ' · ' + checkedVariables)),
             scopes.length > 1 ? rateField(t('fieldStep'), h('select', { className: 'hyd-select', value: step,
-              onChange: function (event) { setAuditStep(event.target.value); setPage(0); } },
-              scopes.map(function (unit) { return h('option', { key: unit, value: unit }, unit); }))) : null,
-            h('div', { className: 'hyd-audit-counts' },
-              ['ready', 'review', 'blocked'].map(function (status) {
-                return h('button', { key: status, type: 'button', className: 'hyd-tag ' + auditStatusTone[status],
-                  'aria-pressed': filter === status,
-                  onClick: function () { setFilter(filter === status ? 'all' : status); setPage(0); },
-                }, counts[status] + ' ' + t('dataBasin_' + status));
-              }),
-            ),
-            h('div', { className: 'hyd-note dim' }, result.timeRange
-              ? t('dataAuditReportRange') + ' · ' + periodText(result.timeRange) : t('dataUsabilityOverlap')),
-            counts.review || counts.blocked
-              ? h('p', { className: 'hyd-note dim' }, t('dataAuditReviewHint')) : null,
-            h('div', { className: 'hyd-audit-filters' },
-              h('input', { className: 'hyd-input', type: 'search', value: search, placeholder: t('dataAuditSearch'),
-                'aria-label': t('dataAuditSearch'), onChange: function (event) { setSearch(event.target.value); setPage(0); } }),
-              h('select', { className: 'hyd-select', 'aria-label': t('colStatus'), value: filter,
-                onChange: function (event) { setFilter(event.target.value); setPage(0); } },
-                h('option', { value: 'all' }, t('navAll')),
-                ['ready', 'review', 'blocked'].map(function (key) { return h('option', { key: key, value: key }, t('dataBasin_' + key)); }),
-              ),
-            ),
-            rows.length ? h('div', { className: 'hyd-audit-rows', role: 'region', tabIndex: 0,
-              key: visiblePage + '|' + filter + '|' + search,
-              'aria-label': t('dataAuditPage') + ' ' + (visiblePage + 1),
-            }, rows.slice(visiblePage * pageSize, (visiblePage + 1) * pageSize).map(function (row) {
-              return h('div', { key: row.id + row.unit, className: 'hyd-audit-basin' },
-                h('div', { className: 'hyd-audit-basin-head' },
-                  h('b', { className: 'hyd-mono' }, row.id),
-                  h('span', null, row.unit),
-                  h('span', { className: 'hyd-tag ' + auditStatusTone[row.status] }, t('dataBasin_' + row.status)),
-                ),
-                h('div', { className: 'hyd-audit-basin-detail' },
-                  row.window ? h('span', null, periodText(row.window)) : null,
-                  usableSteps(row),
-                ),
-                row.status === 'ready' ? calibrationButton(row) : reviewDetails(row, result.timeRange),
-                recheckBasin.trim() === row.id && recheckUnit === row.unit ? null : recheckResult(row),
-              );
-            })) : h('span', { className: 'hyd-note dim' }, t('emptyFiltered')),
-            lastPage > 0 ? h('div', { className: 'hyd-audit-pages' },
-              h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: !visiblePage,
-                onClick: function () { setPage(visiblePage - 1); }, 'aria-label': t('dataPrevious') }, '‹'),
-              h('span', null, (visiblePage + 1) + ' / ' + (lastPage + 1)),
-              h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: visiblePage === lastPage,
-                onClick: function () { setPage(visiblePage + 1); }, 'aria-label': t('dataNext') }, '›'),
-            ) : null, checkedAt,
+              onChange: function (event) { setAuditStep(event.target.value); setPage(0); setFilter('all'); setMinDays(0); } },
+              scopes.map(unit => h('option', { key: unit, value: unit }, unit)))) : null,
+            h('div', { className: 'hyd-note' }, t('dataQualityFilterStatus')),
+            h('div', { className: 'hyd-quality-counts', role: 'group', 'aria-label': t('dataQualityFilterStatus') }, categories.map(key =>
+              h('button', { key, type: 'button', className: 'hyd-quality-stat ' + (basinQualityTone[key] || ''),
+                'aria-pressed': activeFilter === key, disabled: !counts[key],
+                onClick: function () { setFilter(activeFilter === key ? 'all' : key); setPage(0); },
+              }, h('span', null, t(basinQualityLabels[key])), h('strong', null, counts[key])))),
+            h('div', { className: 'hyd-quality-results' },
+              h('section', { className: 'hyd-quality-list' },
+                h('header', null, h('strong', null, t('dataQualityDetail')),
+                  h('span', { className: 'hyd-note' }, fillText(t('dataQualityCount'), { n: rows.length }))),
+                h('div', { className: 'hyd-quality-toolbar' },
+                  h('input', { className: 'hyd-input', type: 'search', value: search, placeholder: t('dataAuditSearch'),
+                    'aria-label': t('dataAuditSearch'), onChange: function (event) { setSearch(event.target.value); setPage(0); } }),
+                  step === '1D' ? h('select', { className: 'hyd-select', 'aria-label': t('dataQualityDuration'), value: minDays,
+                    onChange: function (event) { setMinDays(Number(event.target.value)); setPage(0); } },
+                    h('option', { value: 0 }, t('dataQualityAnyDuration')),
+                    [10, 20, 30].map(years => h('option', { key: years, value: years * 365 },
+                      fillText(t('dataQualityYears'), { n: years })))) : null),
+                filtered ? h('div', { className: 'hyd-quality-active' },
+                  activeFilter !== 'all' ? h('span', { className: 'hyd-tag ' + (basinQualityTone[activeFilter] || '') }, t(basinQualityLabels[activeFilter])) : null,
+                  h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini', onClick: clearFilters }, t('dataQualityClearFilters'))) : null,
+                lastPage > 0 ? h('div', { className: 'hyd-audit-pages hyd-quality-pagination', 'aria-label': t('dataAuditPage') },
+                  h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: !visiblePage,
+                    onClick: function () { setPage(visiblePage - 1); }, 'aria-label': t('dataPrevious') }, '‹'),
+                  h('span', null, (visiblePage + 1) + ' / ' + (lastPage + 1)),
+                  h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: visiblePage === lastPage,
+                    onClick: function () { setPage(visiblePage + 1); }, 'aria-label': t('dataNext') }, '›')) : null,
+                visibleRows.length ? h('div', { className: 'hyd-quality-rows' }, visibleRows.map(item =>
+                  h('button', { key: item.row.id, type: 'button', className: 'hyd-quality-row' + (item.confirmed ? ' is-verified' : ''),
+                    'aria-pressed': active === item, onClick: function () { setSelected(item.row.id); } },
+                  h('strong', { className: 'hyd-mono' }, item.row.id), qualityTag(item),
+                  h('small', { className: 'hyd-note' }, (item.confirmed ? t('dataAuditConfirmedRange') + ' · ' : '') + periodText(item.range))))) :
+                  h('p', { className: 'hyd-quality-empty', role: 'status' }, t('dataQualityNoMatch'))),
+
+              active ? basinDetail(active, result.timeRange, reportVariables) : null),
+            adjustCount || repairCount || audits.repair || pending === 'repair' ? h('div', { className: 'hyd-quality-repair' },
+              h('div', { className: 'hyd-audit-advice-actions' },
+                adjustCount ? h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: running || !hostReady || !hasFetch(),
+                  onClick: function () { startDataTreatment('adjustment', null, step); } }, t('dataAdjustAll') + ' · ' + adjustCount) : null,
+                repairCount ? h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: running || !hostReady || !hasFetch(),
+                  onClick: function () { startDataTreatment('repair', null, step); } }, t('dataRepairAll') + ' · ' + repairCount) : null),
+              treatmentResult('repair'),
+              repairCount ? h('p', { className: 'hyd-note' }, t('dataRepairScope')) : null) : null,
           );
+        }
+        function basinDetail(item, reportRange, reportVariables) {
+          var { row, range } = item;
+          var span = periodDays(row.window);
+          var left = item.days && span > 0 ? periodDays([row.window[0], range[0]]) - 1 : -1;
+          var showTimeline = left >= 0 && left + item.days <= span;
+          return h('section', { className: 'hyd-quality-basin', key: recheckKey(row) },
+            h('header', null, h('strong', { className: 'hyd-mono' }, row.id + ' · ' + row.unit), qualityTag(item)),
+            h('div', { className: 'hyd-quality-period' },
+              h('small', null, t(item.confirmed ? 'dataAuditConfirmedRange' : 'dataQualityLongest')),
+              h('strong', null, periodText(range)),
+              showTimeline ? h(Frag, null,
+                h('div', { className: 'hyd-quality-track', 'aria-hidden': true },
+                  h('span', { style: { insetInlineStart: (left / span * 100) + '%', width: (item.days / span * 100) + '%' } })),
+                h('div', { className: 'hyd-quality-track-dates' }, h('span', null, row.window[0]), h('span', null, row.window[1]))) : null),
+            item.status === 'unknown' && row.status === 'review' ? h('p', { className: 'hyd-note' }, t('dataQualityLegacy')) : null,
+            item.confirmed ? h('div', { className: 'hyd-note' }, t('dataAuditConfirmedHelp')) : null,
+            item.confirmed ? null : usableSteps(row),
+            item.confirmed ? h('details', { className: 'hyd-audit-review' },
+              h('summary', null, t('dataAuditReviewDetails')),
+              reviewDetails(row, reportRange, range, reportVariables)) : reviewDetails(row, reportRange, range, reportVariables),
+            basinRepairResult(row, item.confirmed ? null : range),
+            recheckResult(row));
         }
         var availableSteps = Array.from(new Set((props.dataset.timeUnits || []).concat(props.focus?.timeUnit || []))).filter(Boolean);
         var singleUnit = recheckUnit || availableSteps[0];
         var singleBasin = { id: recheckBasin.trim(), unit: singleUnit };
         var focused = !!props.focus?.basinId;
-        var history = Object.values(rechecks).filter(function (audit) {
-          return audit?.basinId && recheckKey({ id: audit.basinId, unit: audit.timeUnit }) !== recheckKey(singleBasin);
-        }).sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
+        var showManualRecheck = focused || !audits.usability?.result?.results?.length;
+        var repairShownInReport = pending !== 'usability' && audits.usability?.status === 'done' &&
+          audits.usability?.result?.status === 'checked';
         return h('div', { className: 'hyd-audit-stack' },
           h('h3', { className: 'hyd-data-quality-title' }, t('dataQuality')),
           props.dataset.calibrationRequiresPetDataset ? h('p', { className: 'hyd-audit-notice', role: 'status' }, t('dataCalibrationPetSource')) : null,
@@ -5381,33 +5678,43 @@ function modelTimeLabel(item, t) {
           ['integrity', 'usability'].map(function (which) {
             var integrity = which === 'integrity';
             var title = t(integrity ? 'dataIntegrity' : 'dataUsability');
-            return h('section', { key: which, className: 'hyd-audit-section',
+            return h('section', { key: which, className: 'hyd-audit-section' + (integrity ? '' : ' hyd-quality-section'),
               ...(!integrity && focused ? { ref: focusedSection, tabIndex: -1, 'aria-label': title } : {}) },
               h('header', null, h('h3', null, title),
                 h('button', { type: 'button', className: 'hyd-btn hyd-mini ' + (integrity ? 'ghost' : 'accent'),
                   disabled: running || !hasFetch() || !hostReady || (!integrity && releaseBlocked),
                   onClick: function () { run('check_' + which); } }, t(integrity ? 'dataRunIntegrity' : 'dataRunUsability'))),
-              h('p', { className: 'hyd-note dim' }, t(integrity ? 'dataIntegrityText' : 'dataUsabilityText')),
+              integrity ? h('p', { className: 'hyd-note' }, t('dataIntegrityText')) :
+                !audits.usability && pending !== which && !releaseBlocked ? h('p', { className: 'hyd-note' }, t('dataQualityFirst')) : null,
               integrity ? null : releaseBlocked ? h('p', { className: 'hyd-audit-notice' }, t('dataUsabilityBlocked')) : h(Frag, null,
-                h('p', { className: 'hyd-note dim' }, coverage
-                  ? t('dataAuditDefaultRange') + ' · ' + periodText(coverage) : t('dataAuditNoCoverage')),
                 h('details', { className: 'hyd-audit-dates', ...(focused ? { open: true } : {}) },
                   h('summary', null,
-                    t('dataAuditOptionalRange') + (customRange && start && end ? ' · ' + periodText(customRange) : ''),
+                    t('dataQualitySettings') + (customRange && start && end ? ' · ' + t('dataQualityNextRange') + ' ' + periodText(customRange) : ''),
                     // 红色临时提示就贴在「调整核查日期」这一行旁边：折叠着也看得见，
                     // 改好日期后下一次点核查即消失。
                     dateError ? h('span', { className: 'hyd-audit-date-error', role: 'alert' }, dateError) : null),
+                  h('p', { className: 'hyd-note' }, coverage
+                    ? t('dataAuditDefaultRange') + ' · ' + periodText(coverage) : t('dataAuditNoCoverage')),
                   h('div', { className: 'hyd-rate-pair' },
                     rateField(t('wizardDateStart'), h('input', { className: 'hyd-input', type: 'date', value: start,
                       onChange: function (event) { setCustomRange([event.target.value, end]); } })),
                     rateField(t('wizardDateEnd'), h('input', { className: 'hyd-input', type: 'date', value: end,
                       onChange: function (event) { setCustomRange([start, event.target.value]); } })),
                   ),
+                  h('fieldset', { className: 'hyd-audit-variables' },
+                    h('legend', null, t('dataAuditPickVariables')),
+                    variableOptions.map(name => h('label', { key: name },
+                      h('input', { type: 'checkbox', checked: variables.includes(name), disabled: running,
+                        onChange: function (event) {
+                          var checked = event.target.checked;
+                          setVariables(previous => checked ? previous.concat(name) : previous.filter(item => item !== name));
+                        } }),
+                      h('span', { title: name }, auditVariableLabel(name, t))))),
                   customRange ? h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini',
                     onClick: function () { setCustomRange(null); setDateError(null); },
                   }, t('dataAuditUseCoverage')) : null,
                 ),
-                h('details', { className: 'hyd-audit-review', ...(focused ? { open: true } : {}) },
+                showManualRecheck ? h('details', { className: 'hyd-audit-review', ...(focused ? { open: true } : {}) },
                   h('summary', null, t('dataRecheckScope')),
                   h('div', { className: 'hyd-audit-review-body' },
                     h('div', { className: 'hyd-rate-pair' },
@@ -5422,24 +5729,18 @@ function modelTimeLabel(item, t) {
                     ),
                     h('div', { className: 'hyd-audit-advice-actions' },
                       h('button', { type: 'button', className: 'hyd-btn accent hyd-mini',
-                        disabled: running || !hasFetch() || !hostReady || !singleBasin.id || !singleUnit,
-                        onClick: function () { runRecheck(singleBasin, [start, end]); },
+                        disabled: running || !hasFetch() || !hostReady || !singleBasin.id || !singleUnit || (!focused && !variables.length),
+                        onClick: function () { runRecheck(singleBasin, [start, end], focused ? undefined : variables); },
                       }, t('dataRecheckSubmit')),
                       focused && props.onReturn ? h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini', onClick: props.onReturn },
                         t('dataCalibrationReturn')) : null),
                     recheckResult(singleBasin),
                   ),
-                ),
+                ) : null,
               ),
               pending === which ? progress(null) : report(which, audits[which]),
-              !integrity && history.length ? h('details', { className: 'hyd-audit-review' },
-                h('summary', null, t('dataRecheckHistory') + ' · ' + history.length),
-                h('div', { className: 'hyd-audit-rows' }, history.map(function (audit) {
-                  var selection = { id: audit.basinId, unit: audit.timeUnit };
-                  return h('div', { key: recheckKey(selection), className: 'hyd-audit-basin' },
-                    h('strong', { className: 'hyd-mono' }, selection.id + ' · ' + (selection.unit || '—')), recheckResult(selection));
-                })),
-              ) : null,
+              !integrity ? treatmentResult('adjustment') : null,
+              !integrity && !repairShownInReport ? treatmentResult('repair') : null,
             );
           }),
         );
@@ -10537,8 +10838,11 @@ function modelTimeLabel(item, t) {
         React.useEffect(function () { if (onlySce) setAlgorithm('SCE_UA'); }, [onlySce]);
         var stepMismatch = !!selectedDataset?.timeUnits?.length && !unitOptions.length;
         var handoffRange = !draft && focus?.dataset === dataset && focus?.timeUnit === timeUnit ? focus.range : null;
+        var [windowChoice, setWindowChoice] = React.useState(null);
+        var windowKey = JSON.stringify([dataset, timeUnit, pickedBasins.length === 1 ? pickedBasins[0] : null]);
+        var chosenAuditWindow = windowChoice?.key === windowKey ? windowChoice.window : null;
         var hookPlan = useCalibrationPlan(dataset, base.id, base.modelRef, warmup, algorithm,
-          pickedBasins.length === 1 ? pickedBasins[0] : null, handoffRange, timeUnit);
+          pickedBasins.length === 1 ? pickedBasins[0] : null, chosenAuditWindow || handoffRange, timeUnit);
         var plan = props.plan || (hookPlan.state && hookPlan.state.dataset === dataset ? hookPlan.state : null);
         var periods = plan && plan.periods;
         var timeRange = plan && plan.timeRange;
@@ -10823,6 +11127,8 @@ function modelTimeLabel(item, t) {
                       : t(row.unavailable ? 'wizardBasinNoSpan' : 'wizardBasinUnknownSpan')),
                     timeUnit ? h('td', null,
                       h('span', { className: 'hyd-tag ' + (auditStatusTone[status] || 'flag plain') }, t('wizardData_' + status)),
+                      audit?.verifiedWindow ? h('div', { className: 'hyd-note' },
+                        t('wizardConfirmedPeriods') + ' · ' + periodText(audit.verifiedWindow)) : null,
                       audit?.missing?.length ? h('div', { className: 'hyd-note' }, audit.missing.map(function (variable) {
                         return auditVariables[variable] ? t(auditVariables[variable]) : variable;
                       }).join(' · ')) : null,
@@ -11031,6 +11337,16 @@ function modelTimeLabel(item, t) {
               ),
               h('section', { className: 'hyd-rate-card' },
                 h('h3', null, t('wizardPeriods')),
+                  pickedBasins.length === 1 && plan?.basin === pickedBasins[0] && plan.auditWindows?.length
+                    ? rateField(t('wizardConfirmedPeriods'), h('select', { className: 'hyd-select',
+                      value: chosenAuditWindow ? chosenAuditWindow.join('/') : '',
+                      onChange: function (event) {
+                        var window = plan.auditWindows.find(item => item.join('/') === event.target.value);
+                        setWindowChoice(window ? { key: windowKey, window } : null);
+                        setEditedPeriods(false);
+                      } },
+                      h('option', { value: '' }, t('wizardConfirmedAuto')),
+                      plan.auditWindows.map(window => h('option', { key: window.join('/'), value: window.join('/') }, periodText(window))))) : null,
                 h('div', { className: 'hyd-rate-fields' },
                   timeRange ? h('p', { className: 'hyd-rate-coverage' }, fillText(t('wizardCoverage'), timeRange))
                     : dataset && !plan ? h('span', { className: 'hyd-note dim', role: 'status' }, t(hookPlan.loading ? 'wizardCheckingPlan' : 'wizardPeriodsNever'))

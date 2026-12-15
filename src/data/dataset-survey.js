@@ -8,6 +8,16 @@ import { inspectCamelsCh } from './camels-ch.js'
 import { TIME_UNITS } from './readers.js'
 
 export const SURVEY_ACTIONS = Object.freeze(['size', 'basin_map', 'check_integrity', 'check_usability'])
+export const HYDROLOGIC_AUDIT_VARIABLES = Object.freeze(['precipitation', 'potential_evapotranspiration', 'streamflow'])
+
+export function readAuditVariables(value) {
+  if (value === undefined) return undefined
+  if (!Array.isArray(value) || !value.length || value.length > 128 ||
+      value.some(name => typeof name !== 'string' || !name.trim() || name.length > 128 || /[\u0000-\u001f]/.test(name))) {
+    throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '请选择至少一个有效的核查变量。')
+  }
+  return [...new Set(value)]
+}
 const PYTHON_OPS = {
   basin_map: 'dataset_basin_map',
   check_integrity: 'dataset_integrity',
@@ -68,6 +78,7 @@ export async function runDatasetSurvey(action, input, deps, options = {}) {
   }
   const selection = action === 'check_usability' && input.basinId !== undefined ? readBasinAuditSelection(input) : null
   const timeRange = action === 'check_usability' ? selection?.timeRange ?? auditTimeRange(input.timeRange, record) : null
+  const variables = action === 'check_usability' ? readAuditVariables(input.variables) : undefined
   let camelsCh = null
   if (record.reader === 'camels_ch' && (action === 'check_integrity' || action === 'check_usability')) {
     const scan = await inspectCamelsCh(deps.io, record.path)
@@ -84,6 +95,9 @@ export async function runDatasetSurvey(action, input, deps, options = {}) {
   }
   const response = await deps.invoke('./python/dataset_ops.py', {
     op, reader: record.reader, uri: record.path, timeUnits: record.timeUnits, timeRange,
+    ...(variables ? { variables } : {}),
+    ...(options.repair ? { repairBasins: options.repair } : {}),
+    ...(options.auditWindows ? { auditWindows: options.auditWindows } : {}),
     ...(selection ? { basinId: selection.basinId, timeUnit: selection.timeUnit } : {}),
     ...(camelsCh ? { camelsCh } : {}),
   }, { operation: action, ...options.python })
