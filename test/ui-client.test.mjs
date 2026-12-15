@@ -69,6 +69,7 @@ function loadClient(options = {}) {
     useState: options.useState || ((initial) => [typeof initial === 'function' ? initial() : initial, () => {}]),
     useEffect: options.useEffect || (() => {}),
     useRef: (current) => ({ current }),
+    useMemo: options.useMemo || ((fn) => fn()),
   };
   const module = loaded.factory((name) => {
     assert.equal(name, 'react', '客户端只应 require("react")');
@@ -1552,7 +1553,7 @@ test('率定向导显示所选步长的核查缺项并带原配置进入数据�
   runEffects = false;
   await new Promise((resolve) => setImmediate(resolve));
   const nodes = render();
-  assert.deepEqual(requests, [{ dataset: 'demo', timeUnit: '1h', trainPeriod: train, testPeriod: validation, warmupLength: 30 }]);
+  assert.deepEqual(requests, [{ dataset: 'demo', model: 'xaj', timeUnit: '1h', trainPeriod: train, testPeriod: validation, warmupLength: 30 }]);
   assert.ok(nodes.some((node) => node.type === 'span' && textOf(node).trim() === '缺少率定输入'));
   assert.ok(nodes.find((node) => node.props.type === 'submit').props.disabled);
   nodes.find((node) => node.type === 'button' && textOf(node).trim() === '去数据页复查').props.onClick();
@@ -1903,7 +1904,10 @@ test('公式样式加载成功时显示排版，失败时显示 MathML，复制�
     await new Promise(setImmediate);
     assert.deepEqual(calls, ['/hydrosystem/api/model-graph', '/hydrosystem/api/katex.css']);
     position = initialPosition;
-    const formulas = collect(graph.type(graph.props)).find((node) => node.type?.name === 'GraphEquations');
+    const tabs = collect(graph.type(graph.props)).find((node) => node.type?.name === 'GraphTabs');
+    assert.ok(tabs, '公式、模型、计算三个视图挂在 GraphTabs 里');
+    const formulas = collect(tabs.type(tabs.props)).find((node) => node.type?.name === 'GraphEquations');
+    assert.ok(formulas, '公式视图应挂载 GraphEquations');
     const content = collect(formulas.type(formulas.props));
     const math = content.find((node) => node.type?.name === 'GraphMath');
     assert.equal(math.type(math.props).props.dangerouslySetInnerHTML.__html,
@@ -1948,10 +1952,11 @@ test('非目录材料的内置模型在界面直接请求静态源码解析', as
   assert.deepEqual(calls, [['/hydrosystem/api/model-graph', { model: 'gr5j', action: 'parse', confirmRun: false }]]);
   position = tabStateCount;
   const result = graph.type(graph.props);
-  assert.match(textOf(result), /静态源码分析.*方程待补全/s);
+  assert.match(textOf(result), /模型解析.*方程待补全/s);
+  assert.match(textOf(result), /还没有完整的模型方程/);
   assert.match(textOf(result), /hydromodel\.models\.gr5j:gr5j.*gr5j → routing/s);
   const labels = collect(result).filter((node) => node.type === 'button').map((node) => textOf(node).trim());
-  assert.ok(labels.includes('交给 DSH Agent 补全解析'));
+  assert.ok(labels.includes('交给 DSH Agent 解析'));
   assert.ok(!labels.includes('生成可运行模型'));
 });
 
@@ -1994,6 +1999,7 @@ test('模型接入在右栏打开，核对阶段只检查，确认阶段才执�
   const bytes = new TextEncoder().encode(source);
   selection.props.onChange({ currentTarget: { files: [{ name: 'demo.py', size: bytes.length,
     arrayBuffer: async () => bytes.buffer }] } });
+  await new Promise(setImmediate);
   await button(renderWizard(), '检查模型').props.onClick();
   assert.deepEqual(calls, [['/hydrosystem/api/model-inspect', { files: [{ name: 'demo.py', text: source }] }]]);
   assert.match(textOf(renderWizard()), /已通过静态检查/);
@@ -2004,7 +2010,11 @@ test('模型接入在右栏打开，核对阶段只检查，确认阶段才执�
   assert.equal(calls[1][1].trusted, true);
   assert.equal(calls[1][1].modelRef, model.modelRef);
   const finished = renderTab();
-  assert.match(textOf(finished), /已通过接口试跑/);
+  // 试跑通过后的提示在 ExternalSource 里（真实 React 会挂载这个子组件），
+  // 测试的 collect/textOf 只走元素树，所以要像 ModelGraph 那样把它展开一次。
+  const trialSource = collect(finished).find((node) => node.type?.name === 'ExternalSource');
+  assert.ok(trialSource, '接入后的模型详情应挂载 ExternalSource');
+  assert.match(textOf(trialSource.type(trialSource.props)), /已通过接口试跑/);
   assert.equal(collect(finished).some((node) => node.type === app.ModelOnboarding), false);
 });
 
@@ -2042,6 +2052,7 @@ test('模型接入提示旧宿主，并把空响应以及非 JSON 响应转换�
   const bytes = new TextEncoder().encode('# Example');
   fileInput.props.onChange({ currentTarget: { files: [{ name: 'example.py', size: bytes.length,
     arrayBuffer: async () => bytes.buffer }] } });
+  await new Promise(setImmediate);
   assert.match(textOf(render()), /当前 DSH 宿主尚未加载模型接入接口/);
   assert.equal(button('检查模型').props.disabled, true);
   await button('检查模型').props.onClick();
