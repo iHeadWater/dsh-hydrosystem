@@ -163,7 +163,7 @@ test('TC-20-06 刷新不丢 + 对账：父进程换过（pid 不同）的任务�
   await second.reconcile()
   const view = second.get(started.job.id)
   assert.equal(view?.status, 'interrupted', '失去父进程的任务必须如实标 interrupted')
-  assert.match(String(view?.note), /无法接管/)
+  assert.match(String(view?.note), /宿主进程曾退出.*已中断/)
   assert.match(String(io.files.get(file)), /interrupted/, '对账结果要写回磁盘')
 })
 

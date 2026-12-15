@@ -16,16 +16,18 @@
  *   GET  /models            → 模型目录（纯函数）+ 率定就绪状态
  *   GET  /model-params      → ?model= 某模型参数范围（describe，需 venv，缓存 60s）
  *   GET  /model-check       → 率定依赖体检（check，需 venv，缓存 60s）
- *   GET  /basins            → ?dataset=&limit= 流域 id 列表（需 venv）
+ *   GET  /basins            → ?dataset=&limit=&groups=1 流域 id 与可选分区（需 venv）
  *   GET  /calibration-plan  → ?dataset=&model= 默认时间窗 + 各档位预算预估
+ *   POST /calibration-data  → 按本次步长、日期及预热投影已保存的流域核查结果
+ *   GET  /calibration-job   → ?id= 率定任务的逐流域进度和结果
  *   GET  /artifact          → ?id= 产物详情（含 extra.result 与 warnings）
  *   GET  /artifact-file     → ?id=&name= 产物里的原始文件（图片预览、下载）
  *   GET  /model-view        → ?id=&w= 模型的「分步公式 + 机理图」（数据在 Host，客户端只画）
  *   GET  /katex.css         → 公式样式表（字体 URL 已改写成本服务的 /katex/fonts/）
  *   GET  /katex/fonts/…     → 公式字体（woff2，随包分发）
  *   GET  /dataset-map       → ?dataset= 本地流域边界或点位
- *   GET  /dataset-audit     → ?dataset= 两类核查的当前进度或已保存结果
- *   POST /dataset-audit-start → { dataset, kind, timeRange? } 启动本地确定性核查
+ *   GET  /dataset-audit     → ?dataset=&rechecks=1 全量报告与可选的单流域复查结果
+ *   POST /dataset-audit-start → { dataset, kind, timeRange?, basinId?, timeUnit? } 启动本地确定性核查
  *   POST /check             → 存量面板的可用性后台核查入口
  *   POST /model-inspect     → 静态检查本地模型文件
  *   POST /model-approve     → 确认可执行的快照、合成数据试跑并入库
@@ -379,17 +381,23 @@ export function registerPanelRoutes({ ctx, service, io }) {
   reg({ kind: 'exact', path: `${API_PREFIX}/model-params`, resource: readRoute('params', (q) =>
     q.has('modelRef') ? service.modelParams('', q.get('modelRef')) : service.modelParams(q.get('model') ?? '')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/model-check`, resource: readRoute('check', () => service.modelCheck()) })
-  reg({ kind: 'exact', path: `${API_PREFIX}/basins`, resource: readRoute('basins', (q) => service.basins(q.get('dataset') ?? '', Number(q.get('limit') ?? 1000) || 1000)) })
+  reg({ kind: 'exact', path: `${API_PREFIX}/basins`, resource: readRoute('basins', (q) =>
+    service.basins(q.get('dataset') ?? '', q.get('limit') === 'all' ? null : Number(q.get('limit') ?? 1000) || 1000,
+      q.get('groups') === '1')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/calibration-plan`, resource: readRoute('plan', (q) =>
     service.calibrationPlan(q.get('dataset') ?? '', q.get('model') ?? undefined, warmupOf(q),
-      q.get('modelRef') ?? undefined, q.get('algorithm') ?? undefined)) })
+      q.get('modelRef') ?? undefined, q.get('algorithm') ?? undefined, q.get('basin') ?? undefined,
+      q.has('auditStart') && q.has('auditEnd') ? { start: q.get('auditStart'), end: q.get('auditEnd') } : undefined, q.get('timeUnit') ?? undefined)) })
+  reg({ kind: 'exact', path: `${API_PREFIX}/calibration-data`, handler: writeRoute('data', (payload) =>
+    service.calibrationData(payload)) })
+  reg({ kind: 'exact', path: `${API_PREFIX}/calibration-job`, resource: readRoute('job', (q) => service.calibrationJob(q.get('id') ?? '')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/artifact`, resource: readRoute('artifact', (q) => service.artifactDetail(q.get('id') ?? '')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/artifact-file`, resource: fileRoute((q) => service.artifactFile(q.get('id') ?? '', q.get('name') ?? '')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/check`, handler: writeRoute('check', (payload) => service.checkDataset(payload)) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-map`, resource: readRoute('map', (q) =>
     service.datasetAudits.map(q.get('dataset') ?? '')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-audit`, resource: readRoute('audits', (q) =>
-    service.datasetAudits.status(q.get('dataset') ?? '')) })
+    service.datasetAudits.status(q.get('dataset') ?? '', q.get('rechecks') === '1')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-downloads`, resource: readRoute('downloads', () =>
     service.datasetDownloads.list()) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-removal-options`, resource: readRoute('options', (q) =>
@@ -397,7 +405,7 @@ export function registerPanelRoutes({ ctx, service, io }) {
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-audit-start`, handler: writeRoute('audit', (payload) =>
     service.datasetAudits.start(payload)) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-audit-cancel`, handler: writeRoute('audits', (payload) =>
-    service.datasetAudits.cancel(payload?.dataset)) })
+    service.datasetAudits.cancel(payload?.dataset, payload?.basinId, payload?.timeUnit)) })
   reg({ kind: 'exact', path: `${API_PREFIX}/register`, handler: writeRoute('registration', (payload) => service.registerDataset(payload)) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-remove`, handler: writeRoute('removal', (payload) => service.removeDataset(payload)) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-download`, handler: writeRoute('download', (payload) =>
@@ -410,6 +418,7 @@ export function registerPanelRoutes({ ctx, service, io }) {
   reg({ kind: 'exact', path: `${API_PREFIX}/reveal`, handler: writeRoute('revealed', (payload) => service.revealArtifact(payload?.artifactId)) })
   reg({ kind: 'exact', path: `${API_PREFIX}/jobs-clear`, handler: writeRoute('cleared', () => service.clearFinishedJobs()) })
   reg({ kind: 'exact', path: `${API_PREFIX}/prepare-calibration`, handler: writeRoute('result', () => service.prepareCalibration()) })
+  reg({ kind: 'exact', path: `${API_PREFIX}/model-graph`, handler: writeRoute('graph', (payload) => service.modelGraph(payload), true) })
   reg({ kind: 'exact', path: `${API_PREFIX}/model-inspect`, handler: writeRoute('model', (payload) => service.inspectExternalModel(payload), true) })
   reg({ kind: 'exact', path: `${API_PREFIX}/model-approve`, handler: writeRoute('model', (payload) => service.approveExternalModel(payload), true) })
   reg({ kind: 'exact', path: `${API_PREFIX}/model-view`, resource: readRoute('view', (q) => modelViewOf(q)) })

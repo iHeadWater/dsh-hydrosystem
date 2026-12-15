@@ -131,28 +131,7 @@ export function apply(ctx, config) {
     if (skillDisposer !== null) disposers.push(skillDisposer)
 
     const hydromodelCore = createHydromodelCore({ config: resolved, io })
-    for (const packageName of resolved.enabledPackages) {
-      const register = PACKAGE_REGISTRARS[packageName]
-      if (register === undefined) {
-        io.logger.warn(
-          `hydrosystem: 未知的水文包 "${packageName}"，已跳过（已知：${Object.keys(PACKAGE_REGISTRARS).join(', ')}）`,
-        )
-        continue
-      }
-      try {
-        disposers.push(...register(ctx, { config: resolved, io, isToolEnabled, data, autoProvision, hydromodelCore }))
-      } catch (error) {
-        io.logger.warn(
-          `hydrosystem: 装配 "${packageName}" 失败：${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    }
-
-    // 面板（侧栏 UI）：只读快照 + 确定性核查 + 率定任务，数据与工具**同一份来源**——
-    // 环境看 `createEnvAdapter`、登记表看 `hydro_dataset list`、产物看产物库、核查看
-    // `hydro_inspect` 同一份 handleInspect、率定看 `hydro_calibrate` 同一份 handleCalibrate。
-    // 下载和登记由面板调用数据工具，下载进度与后台任务状态由宿主维护。
-    // 宿主没有 `webServer` 时只 warn，工具照常可用（面板退化为静态骨架）。
+    // 后台任务由插件宿主管理，率定工具和面板共享同一实例。
     const panelService = createPanelService({
       config: resolved,
       io,
@@ -164,6 +143,27 @@ export function apply(ctx, config) {
       jobsDir: join(resolved.stateRoot, 'panel-jobs'),
       logger: io.logger,
     })
+    const calibrationJobs = {
+      startCalibration: panelService.startCalibration,
+      calibrationJob: panelService.calibrationJob,
+      cancelCalibration: panelService.cancelCalibration,
+    }
+    for (const packageName of resolved.enabledPackages) {
+      const register = PACKAGE_REGISTRARS[packageName]
+      if (register === undefined) {
+        io.logger.warn(
+          `hydrosystem: 未知的水文包 "${packageName}"，已跳过（已知：${Object.keys(PACKAGE_REGISTRARS).join(', ')}）`,
+        )
+        continue
+      }
+      try {
+        disposers.push(...register(ctx, { config: resolved, io, isToolEnabled, data, autoProvision, hydromodelCore, calibrationJobs }))
+      } catch (error) {
+        io.logger.warn(
+          `hydrosystem: 装配 "${packageName}" 失败：${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+    }
     // 面板端点等宿主把 webServer 服务准备好再挂：重启后激活顺序会变，
     // 直接 ctx.get('webServer') 有可能拿到 undefined（端点会静默丢失）。
     disposers.push(

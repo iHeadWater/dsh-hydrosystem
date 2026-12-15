@@ -107,6 +107,8 @@ export function renderMath(latex, options) {
   const key = (displayMode ? 'D:' : 'I:') + JSON.stringify(params) + '|' + source;
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
+  // Dynamic model graphs can submit new equations over the lifetime of the host.
+  if (cache.size >= 256) cache.delete(cache.keys().next().value);
 
   const state = loadKatex();
   if ('error' in state) {
@@ -119,8 +121,8 @@ export function renderMath(latex, options) {
     const html = katex.renderToString(colorizeParams(source, params), {
       throwOnError: false,
       displayMode,
-      // 只放行我们自己生成的 \htmlClass（输入来自插件描述数据，不是用户输入）
-      trust: function (context) { return context.command === '\\htmlClass'; },
+      // Only accept the class used to highlight model parameters.
+      trust: function (context) { return context.command === '\\htmlClass' && context.class === PARAM_CLASS; },
       strict: 'ignore',
       output: 'htmlAndMathml',
       maxSize: 40,

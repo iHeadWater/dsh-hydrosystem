@@ -6,20 +6,20 @@
  * - 任务状态要持久化到 `<stateRoot>/panel-jobs/<id>.json`，页面刷新后还能看到；
  * - 取消要真停子进程（AbortController → invokePython 的 signal），并且 job 层
  *   凭 `controller.signal.aborted` 自判 cancelled，不把取消当失败；
- * - 并发有帽（默认 2），免得用户连点把机器拖垮。
+ * - 并发有帽（默认 2），率定任务满位时可排队。
  *
  * 诚实声明的边界（写进任务详情，不藏着）：
  * - 宿主进程退出后，已起的 Python 子进程在 POSIX 上会被 reparent 继续跑
  *   （node-io 的 spawn 没有进程组清理）。本管理器在下次启动时把磁盘上仍是
  *   running 的任务标为 interrupted——它无法接管一个已经失去父进程的子进程。
- * - 进度取自真实运行阶段和已完成的评估次数。运行中的快照在内存更新，任务结束时统一保存。
+ * - 进度取自真实运行阶段和已完成的评估次数。每批结果和最终状态都会落盘。
  *
  * @module dsh-hydrosystem/panel/jobs
  */
 
 import { join } from 'node:path'
 
-/** @typedef {'running'|'done'|'partial'|'failed'|'cancelled'|'interrupted'} JobStatus */
+/** @typedef {'queued'|'running'|'done'|'partial'|'failed'|'cancelled'|'interrupted'} JobStatus */
 
 /**
  * @typedef {object} JobView
@@ -29,11 +29,12 @@ import { join } from 'node:path'
  * @property {string} [modelRef]
  * @property {string[]} basins
  * @property {string} preset
- * @property {'calibrate'|'evaluate'} kind
+ * @property {'calibrate'|'evaluate'|'provision'} kind
  * @property {number|null} [pid] - 起这个任务的宿主进程号（reconcile 对账用）
  * @property {Record<string, any>} [settings]
  * @property {Array<Record<string, any>>} [progress]
  * @property {JobStatus} status
+ * @property {string} [submittedAt]
  * @property {string} startedAt
  * @property {string|null} endedAt
  * @property {number} elapsedSeconds
@@ -50,7 +51,7 @@ const DEFAULT_MAX_CONCURRENT = 2
  * @param {object} input
  * @param {any} input.io
  * @param {string} input.jobsDir - 持久化目录（绝对路径）。
- * @param {(payload: any, signal: AbortSignal, kind: string, onProgress: (event: Record<string, any>) => void) => Promise<any>} input.runCalibration
+ * @param {(payload: any, signal: AbortSignal, kind: string, onProgress: (event: Record<string, any>) => void, onBatch: (result: any, items: any[]) => Promise<void>) => Promise<any>} input.runCalibration
  * @param {any} [input.logger]
  * @param {() => number} [input.now]
  * @param {number} [input.maxConcurrent]
@@ -58,7 +59,7 @@ const DEFAULT_MAX_CONCURRENT = 2
 export function createJobManager({ io, jobsDir, runCalibration, logger, now, maxConcurrent }) {
   const clock = typeof now === 'function' ? now : () => Date.now()
   const cap = Number.isInteger(maxConcurrent) && maxConcurrent > 0 ? maxConcurrent : DEFAULT_MAX_CONCURRENT
-  /** @type {Map<string, {view: JobView, controller: AbortController|null}>} */
+  /** @type {Map<string, {view: JobView, controller: AbortController|null, pending: any, saving: Promise<void>, basinIndexes: Map<string, number>}>} */
   const jobs = new Map()
   /** @type {number|null} */
   const ownPid = typeof process === 'object' && Number.isInteger(process.pid) ? process.pid : null
@@ -76,13 +77,51 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
   }
 
   /** @param {JobView} view */
-  async function persist(view) {
+  async function persist(view, content = `${JSON.stringify(view, null, 2)}\n`) {
     try {
       await io.fs.mkdir(jobsDir, { recursive: true })
       const file = join(jobsDir, `${view.id}.json`)
-      await io.fs.writeFile(file, `${JSON.stringify(view, null, 2)}\n`, 'utf8')
+      if (typeof io.fs.rename === 'function') {
+        await io.fs.writeFile(file + '.tmp', content, 'utf8')
+        await io.fs.rename(file + '.tmp', file)
+      } else {
+        await io.fs.writeFile(file, content, 'utf8')
+      }
     } catch (error) {
       log.warn(`[hydrosystem] 率定任务状态落盘失败（不影响任务本身）：${error}`)
+    }
+  }
+
+  function save(entry) {
+    const view = entry.view
+    const content = `${JSON.stringify(view, null, 2)}\n`
+    entry.saving = entry.saving.then(() => persist(view, content))
+    return entry.saving
+  }
+
+  function isActive(view) {
+    return view.status === 'running' || view.status === 'queued'
+  }
+
+  function finishPendingBasins(view, phase) {
+    if (!view.progress) return
+    view.progress = view.progress.map((row) => ['saved', 'failed', 'cancelled', 'interrupted'].includes(row.phase)
+      ? row : { ...row, phase })
+  }
+
+  function runningCount() {
+    return [...jobs.values()].filter((entry) => entry.view.status === 'running').length
+  }
+
+  function drainQueue() {
+    while (!disposed && runningCount() < cap) {
+      const entry = [...jobs.values()].find((item) => item.view.status === 'queued')
+      if (!entry?.pending || !entry.controller) return
+      const { pending, controller } = entry
+      entry.pending = null
+      entry.view = { ...entry.view, status: 'running', startedAt: new Date(clock()).toISOString() }
+      void save(entry)
+      void run(entry.view.id, pending, controller, entry.view.kind)
     }
   }
 
@@ -90,24 +129,29 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
   async function update(id, patch) {
     const entry = jobs.get(id)
     if (!entry) return
+    const wasQueued = entry.view.status === 'queued'
     entry.view = { ...entry.view, ...patch }
-    if (entry.view.status !== 'running') {
-      entry.view.elapsedSeconds = Math.max(0, Math.round((Date.parse(entry.view.endedAt || new Date(clock()).toISOString()) - Date.parse(entry.view.startedAt)) / 1000))
+    if (!isActive(entry.view)) {
+      if (entry.view.status === 'cancelled' || entry.view.status === 'failed') finishPendingBasins(entry.view, entry.view.status)
+      entry.view.elapsedSeconds = wasQueued ? 0 : Math.max(0, Math.round((Date.parse(entry.view.endedAt || new Date(clock()).toISOString()) - Date.parse(entry.view.startedAt)) / 1000))
       entry.controller = null
+      entry.pending = null
     }
-    await persist(entry.view)
+    await save(entry)
+    drainQueue()
   }
 
   /**
-   * 启动一个率定任务。并发到帽时拒绝（诚实告知，不偷偷排队）。
+   * 启动任务。模型率定可进入队列，环境安装和评估保持原有并发反馈。
    * @param {any} payload - 直接喂 handleCalibrate 的参数。
    * @returns {Promise<{ok: true, job: JobView}|{ok: false, code: string, message: string}>}
    */
   async function start(payload, options = {}) {
     if (disposed) return { ok: false, code: 'INTERNAL', message: '面板已关闭。' }
     const kind = options.kind === 'evaluate' ? 'evaluate' : options.kind === 'provision' ? 'provision' : 'calibrate'
-    const running = [...jobs.values()].filter((entry) => entry.view.status === 'running').length
-    if (running >= cap) {
+    const running = runningCount()
+    const queued = running >= cap || [...jobs.values()].some((entry) => entry.view.status === 'queued')
+    if (queued && options.enqueue !== true) {
       return { ok: false, code: 'BUSY', message: `已有 ${running} 个率定在跑（上限 ${cap}）。请等一个完成，或取消后再启动。` }
     }
     const dataset = String(payload?.dataset ?? '')
@@ -122,6 +166,7 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
     counter += 1
     const id = `cal-${clock().toString(36)}-${counter.toString(36)}`
     const controller = new AbortController()
+    const submittedAt = new Date(clock()).toISOString()
     /** @type {JobView} */
     const view = {
       id,
@@ -130,13 +175,14 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
       ...(typeof payload?.modelRef === 'string' ? { modelRef: payload.modelRef } : {}),
       basins,
       preset: String(payload?.preset ?? 'fast'),
-      status: 'running',
+      status: queued ? 'queued' : 'running',
       kind,
       // 谁在跑这个任务：reconcile 靠它区分「父进程没了」与「另一个实例正在跑」。
       pid: ownPid,
       ...(options.settings ? { settings: options.settings } : {}),
       ...(basins.length > 0 ? { progress: basins.map((basinId) => ({ basinId, phase: 'waiting' })) } : {}),
-      startedAt: new Date(clock()).toISOString(),
+      submittedAt,
+      startedAt: submittedAt,
       endedAt: null,
       elapsedSeconds: 0,
       result: null,
@@ -144,32 +190,51 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
       note: null,
       summary: null,
     }
-    jobs.set(id, { view, controller })
-    await persist(view)
-    void run(id, payload, controller, kind)
-    return { ok: true, job: publicView(view) }
+    const entry = { view, controller, pending: null, saving: Promise.resolve(),
+      basinIndexes: new Map(basins.map((basinId, index) => [basinId, index])) }
+    jobs.set(id, entry)
+    await save(entry)
+    if (entry.view.status === 'queued') {
+      entry.pending = payload
+      drainQueue()
+    } else if (entry.view.status === 'running') {
+      void run(id, payload, controller, kind)
+    }
+    return { ok: true, job: publicView(entry.view) }
   }
 
   /** @param {string} id @param {any} payload @param {AbortController} controller */
   async function run(id, payload, controller, kind) {
+    const entry = jobs.get(id)
+    if (!entry) return
+    function finishBasins(items) {
+      for (const item of items) {
+        const index = entry.basinIndexes.get(item.basinId)
+        if (index === undefined || !entry.view.progress) continue
+        const phase = item.state === 'cancelled' ? 'cancelled' : item.ok ? 'saved' : 'failed'
+        entry.view.progress[index] = { ...entry.view.progress[index], phase, artifactId: item.artifactId }
+      }
+    }
     try {
+      controller.signal.throwIfAborted()
       const result = await runCalibration(payload, controller.signal, kind, (event) => {
-        const entry = jobs.get(id)
-        if (!entry || entry.view.status !== 'running') return
+        if (entry.view.status !== 'running') return
         const { parameterRanges, ...progress } = event
-        entry.view.progress = entry.view.progress?.map((basin) => basin.basinId === progress.basinId
-          ? { ...basin, ...progress }
-          : basin)
+        const index = entry.basinIndexes.get(progress.basinId)
+        if (index !== undefined && entry.view.progress) {
+          entry.view.progress[index] = { ...entry.view.progress[index], ...progress }
+        }
         if (parameterRanges && entry.view.settings) {
           entry.view.settings = { ...entry.view.settings, parameterRanges }
         }
+      }, async (checkpoint, items) => {
+        finishBasins(items)
+        entry.view.result = checkpoint
+        await save(entry)
       })
-      if (controller.signal.aborted) {
-        await update(id, { status: 'cancelled', endedAt: new Date(clock()).toISOString(), result, note: '已按你的要求取消。' })
-        return
-      }
+      if (Array.isArray(result?.items)) finishBasins(result.items)
       // 批量里部分流域被取消（信号中途 abort）也如实标 cancelled。
-      const batchCancelled = result && result.state === 'cancelled'
+      const batchCancelled = controller.signal.aborted || result?.state === 'cancelled'
       // 批量部分失败 / 全失败不能显示成绿色的「完成」——那是假绿。
       const batchState = typeof result?.state === 'string' ? result.state : null
       const batchFailed = batchState === 'failed'
@@ -187,7 +252,7 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
       const isProvision = kind === 'provision'
       let note = null
       if (isProvision) note = result && result.ok === true ? '率定依赖已装好，可以开始率定了。' : null
-      else if (batchCancelled) note = '已取消，剩余流域没有起跑。'
+      else if (batchCancelled) note = '已取消未完成的率定，已入库的结果可以继续查看。'
       else if (diverged) note = '率定发散，没有保存结果。换目标函数或先做质检再试。'
       else if (batchPartial) note = `${summary?.failed ?? 0} 个流域失败，成功的已入库。`
       else if (batchFailed) note = '全部流域都失败了，逐条原因可以交给会话排查。'
@@ -197,7 +262,7 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
         result,
         summary,
         note,
-        error: diverged ? { code: 'UPSTREAM_ERROR', message: '率定发散，结果未保存。' }
+        error: batchCancelled ? null : diverged ? { code: 'UPSTREAM_ERROR', message: '率定发散，结果未保存。' }
           : batchFailed ? { code: 'UPSTREAM_ERROR', message: `${summary?.failed ?? 0} 个流域率定失败。` }
             : null,
       })
@@ -226,7 +291,11 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
   async function cancel(id) {
     const entry = jobs.get(id)
     if (!entry) return { ok: false, message: '没有这个任务。' }
-    if (entry.view.status !== 'running') return { ok: false, message: '这个任务已经结束了。' }
+    if (entry.view.status === 'queued') {
+      await update(id, { status: 'cancelled', endedAt: new Date(clock()).toISOString(), note: '已取消排队，未开始运行。' })
+      return { ok: true }
+    }
+    if (!isActive(entry.view)) return { ok: false, message: '这个任务已经结束了。' }
     if (entry.controller) entry.controller.abort()
     return { ok: true }
   }
@@ -235,8 +304,9 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
   function list() {
     const all = [...jobs.values()].map((entry) => publicView(entry.view))
     const running = all.filter((job) => job.status === 'running')
-    const rest = all.filter((job) => job.status !== 'running').sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))
-    return [...running, ...rest].slice(0, KEEP_FINISHED + running.length)
+    const waiting = all.filter((job) => job.status === 'queued')
+    const rest = all.filter((job) => !isActive(job)).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))
+    return [...running, ...waiting, ...rest.slice(0, KEEP_FINISHED)]
   }
 
   /** @param {string} id */
@@ -263,14 +333,15 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
         const text = await io.fs.readFile(join(jobsDir, String(name)), 'utf8')
         const view = JSON.parse(text)
         if (!view || typeof view.id !== 'string') continue
-        if (view.status === 'running') {
+        if (isActive(view)) {
           // 同一个宿主进程里可能有第二个服务实例（面板重建、冒烟脚本、插件重载前的旧实例）。
           // 那种情况任务还在跑，不能标成「父进程已退出」——否则界面上会显示已中断，
           // 而子进程还在算、最后又会把状态写回 done（真机踩过）。
           if (view.pid === ownPid) continue
           view.status = 'interrupted'
           view.endedAt = view.endedAt || new Date(clock()).toISOString()
-          view.note = '宿主进程曾退出，这个任务失去了父进程，无法接管。请重新启动一次率定。'
+          view.note = '宿主进程曾退出，未完成的流域已中断。可重新提交这些流域。'
+          finishPendingBasins(view, 'interrupted')
           await persist(view)
         }
         loaded.push(view)
@@ -280,7 +351,7 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
     }
     loaded.sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))
     for (const view of loaded.slice(0, KEEP_FINISHED)) {
-      if (!jobs.has(view.id)) jobs.set(view.id, { view, controller: null })
+      if (!jobs.has(view.id)) jobs.set(view.id, { view, controller: null, pending: null, saving: Promise.resolve(), basinIndexes: new Map() })
     }
   }
 
@@ -293,10 +364,11 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
   async function clearFinished() {
     let removed = 0
     for (const entry of [...jobs.values()]) {
-      if (entry.view.status === 'running') continue
+      if (isActive(entry.view)) continue
       jobs.delete(entry.view.id)
       removed += 1
       try {
+        await entry.saving
         await io.fs.rm(join(jobsDir, `${entry.view.id}.json`))
       } catch {
         // 删不掉也不影响界面，下次启动反正会按 interrupted 对账
@@ -313,11 +385,12 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
       return
     }
     const finished = [...jobs.values()]
-      .filter((entry) => entry.view.status !== 'running')
+      .filter((entry) => !isActive(entry.view))
       .sort((a, b) => String(b.view.startedAt).localeCompare(String(a.view.startedAt)))
     for (const entry of finished.slice(KEEP_FINISHED)) {
       jobs.delete(entry.view.id)
       try {
+        await entry.saving
         await io.fs.rm(join(jobsDir, `${entry.view.id}.json`))
       } catch {
         // 删不掉就算了，下次再清。
@@ -329,6 +402,7 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
     disposed = true
     for (const entry of jobs.values()) {
       if (entry.controller && entry.view.status === 'running') entry.controller.abort()
+      if (entry.view.status === 'queued') void cancel(entry.view.id)
     }
   }
 

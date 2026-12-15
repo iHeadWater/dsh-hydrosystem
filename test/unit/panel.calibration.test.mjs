@@ -183,6 +183,46 @@ test('TC-21-07 calibrationPlan：从登记表真实 timeRange 派生时间窗，
   assert.equal(plan.timeRangeSource, 'registry')
 })
 
+test('TC-21-07b R27 calibrationPlan：给了 basin 就用该流域自己的覆盖，不用整份数据的包络', async () => {
+  const record = {
+    schemaVersion: 1, id: 'camels_us', kind: 'public', reader: 'camels_us', path: '/x',
+    timeUnits: ['1D'], variables: null, basinCount: 674,
+    timeRange: ['1980-01-01', '2014-12-31'],
+    basinCoverage: {
+      '02202600': { start: '1980-02-14', end: '2014-09-30', source: 'scan' },
+      late: { start: '1995-01-01', end: '2010-12-31', source: 'scan' },
+      bad: null,
+    },
+    createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z', lastCheck: null,
+  }
+  const { service } = makeService({ record })
+  // 指定流域 → 用它自己的首末有效日（不是包络 1980-01-01~2014-12-31）。
+  const plan = await service.calibrationPlan('camels_us', 'gr4j', undefined, undefined, undefined, '02202600')
+  assert.equal(plan.timeRangeSource, 'basin')
+  assert.deepEqual(plan.timeRange, { start: '1980-02-14', end: '2014-09-30' })
+  assert.equal(plan.basin, '02202600')
+  assert.equal(plan.periods.ok, true)
+  if (plan.periods.ok === true) {
+    assert.equal(plan.periods.testPeriod[1], '2014-09-30', '验证期末尾落在该流域自己的结束日')
+  }
+  // 晚开始的流域：训练/验证窗都落在它自己的 1995~2010 里，绝不碰包络的 1980。
+  const late = await service.calibrationPlan('camels_us', 'gr4j', undefined, undefined, undefined, 'late')
+  assert.equal(late.timeRangeSource, 'basin')
+  assert.deepEqual(late.timeRange, { start: '1995-01-01', end: '2010-12-31' })
+  if (late.periods.ok === true) {
+    assert.ok(late.periods.trainPeriod[0] >= '1995-01-01')
+    assert.equal(late.periods.testPeriod[1], '2010-12-31')
+  }
+  // 该流域 coverage=null（无可用观测期）→ 不硬给范围，落回包络。
+  const bad = await service.calibrationPlan('camels_us', 'gr4j', undefined, undefined, undefined, 'bad')
+  assert.equal(bad.timeRangeSource, 'registry')
+  assert.deepEqual(bad.timeRange, { start: '1980-01-01', end: '2014-12-31' })
+  // 不给 basin → 包络，返回体 basin=null。
+  const whole = await service.calibrationPlan('camels_us', 'gr4j')
+  assert.equal(whole.timeRangeSource, 'registry')
+  assert.equal(whole.basin, null)
+})
+
 test('TC-21-08 公开数据集没登记时间范围时，去读一个流域取真实首尾日期，而不是让用户自己填', async () => {
   // 公开数据集（camels_us 等）登记时不扫时间范围，登记表里就是 null。
   // 面板不能因此走不下去，也不能编一个默认年代——读一个流域出来看真实首尾。
@@ -241,7 +281,7 @@ test('TC-21-08b 探测也读不出来时，如实说「手动指定」，不编�
   assert.equal(plan.periods.ok, false)
 })
 
-test('TC-21-09 startCalibration：环境未就绪拒绝；时间窗非法拒绝；超 32 流域拒绝', async () => {
+test('TC-21-09 startCalibration：环境未就绪拒绝；时间窗非法拒绝；超 32 流域接受并分批', async () => {
   const notReady = makeService({ ready: false })
   await assert.rejects(
     () => notReady.service.startCalibration({ model: 'gr4j', dataset: 'camels_us', basins: ['b1'], trainPeriod: ['2000-01-01', '2009-12-31'], testPeriod: ['2010-01-01', '2012-12-31'] }),
@@ -254,11 +294,14 @@ test('TC-21-09 startCalibration：环境未就绪拒绝；时间窗非法拒绝�
     () => service.startCalibration({ model: 'gr4j', dataset: 'camels_us', basins: ['b1'], trainPeriod: ['2000-01-01', '2000-12-01'], testPeriod: ['2010-01-01', '2012-12-31'] }),
     (error) => error instanceof HydroToolError && error.code === ERROR_CODES.INVALID_INPUT,
   )
+  // 面板超过 32 个流域不再拒绝：任务层按 32 个一批顺序跑（handleCalibrationQueue），
+  // 进度按批落盘，所以一次提交多少流域都能接着跑完。
   const many = Array.from({ length: 33 }, (_, index) => `b${index}`)
-  await assert.rejects(
-    () => service.startCalibration({ model: 'gr4j', dataset: 'camels_us', basins: many, trainPeriod: ['2000-01-01', '2009-12-31'], testPeriod: ['2010-01-01', '2012-12-31'] }),
-    (error) => error instanceof HydroToolError && error.code === ERROR_CODES.INVALID_INPUT,
-  )
+  const job = await service.startCalibration({ model: 'gr4j', dataset: 'camels_us', basins: many, trainPeriod: ['2000-01-01', '2009-12-31'], testPeriod: ['2010-01-01', '2012-12-31'] })
+  assert.equal(job.basins.length, 33, '33 个流域应全部进入任务，而不是被拒或被悄悄截断')
+  assert.equal(job.progress?.length, 33, '每个流域都要有进度行')
+  // 清理后台任务，避免测试结束时还在跑。
+  try { await service.cancelCalibration(job.id) } catch { /* 已经自己跑完也无妨 */ }
 })
 
 test('TC-21-15 startCalibration：入口就拒掉「没选流域 / 参数范围坏 / 参数名未知 / 档位非法」，一个任务都不建', async () => {

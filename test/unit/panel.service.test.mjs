@@ -59,6 +59,31 @@ const baseConfig = {
   downloadTimeoutMs: 21_600_000,
 }
 
+test('模型图分别返回屏幕排版、原始复制内容和 MathML 回退', async () => {
+  const math = '<math><mi>x</mi></math>'
+  const latex = String.raw`\mathit{Ps}=x_{1}`
+  const valid = { math, latex, displayLatex: String.raw`\mathit{Ps}=\htmlClass{hyd-param}{x_{1}}` }
+  const invalid = { math, latex, displayLatex: String.raw`\frac{` }
+  const payload = { action: 'parse', model: 'gr4j' }
+  const service = createPanelService({
+    config: baseConfig, io: fakeIo({}), env: {}, data: {}, artifacts: {},
+    hydromodel: { graphs: { async handle(input, panel) {
+      assert.equal(input, payload)
+      assert.equal(panel, true)
+      return { view: { equations: [valid, invalid] } }
+    } } },
+  })
+  const [typeset, fallback] = (await service.modelGraph(payload)).view.equations
+  assert.match(typeset.mathHtml, /class="katex-display"/)
+  assert.match(typeset.mathHtml, /enclosing hyd-param/)
+  assert.match(typeset.mathHtml, /<msub><mi>x<\/mi><mn>1<\/mn><\/msub>/)
+  assert.equal(typeset.latex, latex)
+  assert.equal(typeset.math, math)
+  assert.ok(!Object.hasOwn(typeset, 'displayLatex'))
+  assert.deepEqual(fallback, { math, latex })
+  service.dispose()
+})
+
 test('TC-18-01 snapshot：环境、路径、数据集、产物四块一次给全', async () => {
   const io = fakeIo({})
   const service = createPanelService({

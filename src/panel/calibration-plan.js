@@ -13,11 +13,13 @@
  * @module dsh-hydrosystem/panel/calibration-plan
  */
 
+import { calendarError, minimumDays, warmupDefault, shiftSteps } from '../packages/hydromodel/clock.js'
 import { ALGORITHMS, LOSSES, MODELS, nParamsOf } from '../packages/hydromodel/models.js'
 
 /** 与 run.logic.js 同口径。 */
 export const MIN_TRAIN_DAYS = 365
 export const MIN_TEST_DAYS = 30
+export const MIN_BUILTIN_WARMUP_DAYS = 30
 
 /**
  * 默认预热量（天）——与率定工具的 warmupLength 默认值一致。
@@ -63,8 +65,9 @@ function spanDays(start, end) {
  * @param {unknown} testPeriod
  * @returns {{ok: true}|{ok: false, message: string}}
  */
-export function validatePeriods(trainPeriod, testPeriod) {
-  const pairs = [['trainPeriod', trainPeriod, MIN_TRAIN_DAYS, '训练期'], ['testPeriod', testPeriod, MIN_TEST_DAYS, '验证期']]
+export function validatePeriods(trainPeriod, testPeriod, step = '1D') {
+  const [minTrain, minTest] = minimumDays(step)
+  const pairs = [['trainPeriod', trainPeriod, minTrain, '训练期'], ['testPeriod', testPeriod, minTest, '验证期']]
   /** @type {Record<string, [number, number]>} */
   const parsed = {}
   for (const [field, value, minDays, label] of pairs) {
@@ -79,6 +82,8 @@ export function validatePeriods(trainPeriod, testPeriod) {
     if (start > end) {
       return { ok: false, message: `${label}的起始日晚于结束日。` }
     }
+    const error = calendarError(value, step)
+    if (error) return { ok: false, message: error }
     const days = spanDays(start, end)
     if (days < minDays) {
       return { ok: false, message: `${label}只有 ${days} 天，至少要 ${minDays} 天。` }
@@ -107,10 +112,36 @@ export function derivePeriods(timeRange, options = {}) {
   if (start === null || end === null || start > end) {
     return { ok: false, reason: '这个数据集还没有可用的时间范围，请手动指定训练期与验证期。' }
   }
+  const totalDays = spanDays(start, end)
+  const step = options.step ?? '1D'
+  if (step !== '1D') {
+    const warmupSteps = options.warmupDays ?? warmupDefault(step)
+    const calendar = step === '1Y' || step === '1M'
+    const tick = calendar ? step : '1D'
+    const date = new Date(start)
+    if (calendar) {
+      if (step === '1Y') date.setUTCMonth(0, 1)
+      else date.setUTCDate(1)
+      if (date.getTime() < start) date.setTime(shiftSteps(date.getTime(), step, 1))
+    }
+    const first = shiftSteps(date.getTime(), step, warmupSteps)
+    const min = step === '1Y' ? 2 : step === '1M' ? 12 : 365
+    const validation = calendar ? 1 : 30
+    let count = calendar ? 0 : spanDays(first, end)
+    if (calendar) while (shiftSteps(first, tick, count + 1) <= end + DAY_MS) count++
+    if (!Number.isFinite(first) || count < min + validation) {
+      return { ok: false, reason: '预热后不足 ' + (min + validation) + (calendar ? ' 个完整日历周期。' : ' 天。') }
+    }
+    const split = shiftSteps(first, tick, Math.max(min, Math.min(count - validation, Math.floor(count * 0.7))))
+    return { ok: true, trainPeriod: [toDay(first), toDay(split - DAY_MS)],
+      testPeriod: [toDay(split), toDay(shiftSteps(first, tick, count) - DAY_MS)],
+      totalDays: spanDays(start, end), warmupSteps, step }
+  }
   const warmupDays = Number.isInteger(options.warmupDays) && options.warmupDays >= 0
     ? options.warmupDays
-    : DEFAULT_WARMUP_DAYS
-  const totalDays = spanDays(start, end)
+    : options.fitWarmup === true
+      ? Math.min(DEFAULT_WARMUP_DAYS, Math.max(MIN_BUILTIN_WARMUP_DAYS, totalDays - MIN_TRAIN_DAYS - MIN_TEST_DAYS))
+      : DEFAULT_WARMUP_DAYS
 
   // 数据开头这段要留给预热：训练期不能从数据集第一天开始。
   const usableStart = start + warmupDays * DAY_MS
@@ -186,17 +217,19 @@ export function estimateBudget(model, preset, algorithm = 'SCE_UA', parameterCou
  * 可率定的排前面：gr4j「快速上手」、xaj「中文流域常用」，其余保持上游顺序。
  */
 export function modelCatalog() {
-  const calibratable = MODELS.filter((m) => m.calibratable)
-  const excluded = MODELS.filter((m) => !m.calibratable)
+  // Keep annual/monthly equations and parameter tables available without exposing a daily run.
+  const visible = MODELS.filter((m) => m.calibratable)
+  const excluded = MODELS.filter((m) => !visible.includes(m))
   const order = ['gr4j', 'xaj']
   const sorted = [
-    ...order.map((id) => calibratable.find((m) => m.id === id)).filter(Boolean),
-    ...calibratable.filter((m) => !order.includes(m.id)),
+    ...order.map((id) => visible.find((m) => m.id === id)).filter(Boolean),
+    ...visible.filter((m) => !order.includes(m.id)),
   ]
   return {
     models: sorted.map((m) => ({
       id: m.id,
       nParams: m.nParams,
+      ...(!m.calibratable && { calibratable: false, reason: m.excludedReason }),
       timeUnits: Array.isArray(m.timeUnits) ? [...m.timeUnits] : [],
       summary: m.summary,
       badge: m.id === 'gr4j' ? '快速上手' : m.id === 'xaj' ? '中文流域常用' : null,
