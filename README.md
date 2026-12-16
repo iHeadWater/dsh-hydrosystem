@@ -6,7 +6,7 @@
 
 ## 快速开始
 
-1. **安装并启用。** 在 DSH 插件市场搜索「水文工作台」或 `dsh-hydrosystem`。市场暂时搜不到时，可从 [GitHub Release](https://github.com/zhuanglaihong/dsh-hydrosystem/releases/tag/v0.0.1) 安装。 [安装步骤](docs/USER-GUIDE.md#1-安装并打开)
+1. **安装并启用。** 在 DSH 插件市场搜索「水文工作台」或 `dsh-hydrosystem`。市场暂时搜不到时，可从 [GitHub Release](https://github.com/iHeadWater/dsh-hydrosystem/releases/tag/v0.0.1) 安装。 [安装步骤](docs/USER-GUIDE.md#1-安装并打开)
 2. **确认环境就绪。** 从 DSH 侧栏打开「水文工作台」，等页头「环境」显示「已就绪」。首次准备 Python 依赖需要联网。
 3. **画第一张流量图。** 把 [示例 CSV](examples/quickstart/daily_streamflow.csv) 放到 DSH 对话的工作区，然后发送下面这句话。完成后可以在对话里打开图片，也可以到工作台的「产物」页查看。这份 CSV 随插件打包，安装后在插件目录的 `examples/quickstart/` 下；也可以让 Agent 帮你复制到工作区。
 

@@ -11,7 +11,7 @@
 市场暂时搜不到时，可安装 GitHub Release 的预构建包。下例用于默认的 Desktop profile。使用 Web profile 时，把 `desktop` 改成 `web`。
 
 ```bash
-dsh plugin --profile desktop add https://github.com/zhuanglaihong/dsh-hydrosystem/releases/download/v0.0.1/dsh-hydrosystem.tgz
+dsh plugin --profile desktop add https://github.com/iHeadWater/dsh-hydrosystem/releases/download/v0.0.1/dsh-hydrosystem.tgz
 ```
 
 ## 2. 画第一张流量图

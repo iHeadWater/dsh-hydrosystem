@@ -89,12 +89,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/zhuanglaihong/dsh-hydrosystem.git"
+    "url": "git+https://github.com/iHeadWater/dsh-hydrosystem.git"
   },
   "icon": "./icon.svg",
   "author": "zhuanglaihong",
   "bugs": {
-    "url": "https://github.com/zhuanglaihong/dsh-hydrosystem/issues"
+    "url": "https://github.com/iHeadWater/dsh-hydrosystem/issues"
   },
-  "homepage": "https://github.com/zhuanglaihong/dsh-hydrosystem#readme"
+  "homepage": "https://github.com/iHeadWater/dsh-hydrosystem#readme"
 }
