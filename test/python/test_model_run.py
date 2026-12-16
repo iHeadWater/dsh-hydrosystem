@@ -343,6 +343,18 @@ class ScientificTest(unittest.TestCase):
         self.assertTrue(any('负值' in item for item in warnings))
 
     @SKIP_SCIENTIFIC
+    def test_allow_negative_flow_clips_small_share_too(self):
+        """允许负流量时应一律按 0 处理，不能因占比小而保留负值。"""
+        import numpy as np
+
+        flow = np.array([5.0] * 95 + [-0.2] * 5, dtype=float)
+        cleaned, warnings = self.module._prepare_observed_flow(flow, {'allowNegativeFlow': True})
+        self.assertFalse(np.isnan(cleaned).any())
+        self.assertEqual(int((cleaned == 0.0).sum()), 5)
+        self.assertEqual(float(np.nanmin(cleaned)), 0.0)
+        self.assertTrue(any('按 0 处理' in item for item in warnings))
+
+    @SKIP_SCIENTIFIC
     def test_clean_flow_no_warning(self):
         import numpy as np
 

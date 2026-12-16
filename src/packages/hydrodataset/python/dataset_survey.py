@@ -408,7 +408,29 @@ def _select_series(data, variables):
     return (None, missing) if missing else ([data[name] for name in variables], [])
 
 
-def _measure(series, freq, period, optional=(), variables=VARS, save_repair=None):
+def _model_step_count(usable, index, freq, model_step):
+    """Count target-step windows whose every source step is usable.
+
+    当模型步长比数据步长粗时，率定端按完整目标段累加（见 model_run.load_inputs）：
+    段内任一源步缺测，整段结果就是 NaN。判断「够不够最少步数」因此要按目标步数算，
+    不能拿源步数去比模型步的最小值。
+    """
+    import pandas as pd
+
+    target = {'1H': 'h', '1D': 'D', '1M': 'MS', '1Y': 'YS'}.get(str(model_step or '').upper())
+    if target is None or target == freq or len(index) == 0:
+        return int(usable.sum())
+    good = pd.Series(usable.astype(bool), index=index)
+    present = pd.Series(1, index=index, dtype=int)
+    full = pd.date_range(index[0], index[-1], freq=freq)
+    expected = pd.Series(1, index=full, dtype=int).resample(target).sum()
+    grouped = good.resample(target).min().reindex(expected.index, fill_value=False).astype(bool)
+    counts = present.resample(target).sum().reindex(expected.index, fill_value=0)
+    return int((grouped & (counts == expected)).sum())
+
+
+def _measure(series, freq, period, optional=(), variables=VARS, save_repair=None, *,
+             check_edges=False, allow_negative_flow=False, minimum_steps=1, model_step=None):
     import numpy as np
     import pandas as pd
 
@@ -454,6 +476,8 @@ def _measure(series, freq, period, optional=(), variables=VARS, save_repair=None
     coverage = {name: [first.date().isoformat(), last.date().isoformat()]
                 for name, (first, last), count in zip(variables, bounds, outside) if count}
     negative = finite & (arrays < 0) & np.array([name in nonnegative for name in variables])[:, None]
+    if allow_negative_flow and 'streamflow' in variables:
+        negative[variables.index('streamflow')] = False
     valid = finite & ~negative
     # 结构性缺测的可选变量（如 CAMELS-CH 观测版不提供 PET 时序，只有静态属性 pet_mean）：
     # 整列没有任何有效值时不判死整个流域，只按其余变量评估可用性，并降级为 review 说明限制。
@@ -462,6 +486,26 @@ def _measure(series, freq, period, optional=(), variables=VARS, save_repair=None
     required = [vi for vi, name in enumerate(variables) if name not in optional_missing]
     usable = valid[required].all(axis=0) if required else valid.all(axis=0)
     paired = int(usable.sum())
+    if check_edges:
+        edges = []
+        for name, mask in zip(variables, valid):
+            positions = np.flatnonzero(mask)
+            if len(positions) and positions[0] == 0 and positions[-1] == len(index) - 1:
+                continue
+            edges.append({'variable': name,
+                          'start': index[positions[0]].date().isoformat() if len(positions) else None,
+                          'end': index[positions[-1]].date().isoformat() if len(positions) else None,
+                          'missingStart': not len(positions) or positions[0] > 0,
+                          'missingEnd': not len(positions) or positions[-1] < len(index) - 1})
+        counted = _model_step_count(usable, index, freq, model_step) if model_step else paired
+        if not paired or edges:
+            return {'status': 'insufficient', 'reason': 'coverage', 'edges': edges, 'steps': len(index), 'usableSteps': paired}
+        if counted < minimum_steps:
+            return {'status': 'insufficient', 'reason': 'too-few-steps', 'steps': len(index),
+                    'usableSteps': counted, 'minimumSteps': minimum_steps}
+        if paired < len(index) or duplicate or invalid_time or out_of_order or off_grid:
+            return {'status': 'review', 'reason': 'gaps', 'steps': len(index), 'usableSteps': paired}
+        return {'status': 'ready', 'steps': len(index), 'usableSteps': paired}
     days = (end - start).days + 1
     short_daily_window = freq == 'D' and days < 365
     status = 'blocked' if paired == 0 else 'review' if (
@@ -493,10 +537,27 @@ def _measure(series, freq, period, optional=(), variables=VARS, save_repair=None
     repair = {}
     if save_repair and not (duplicate or invalid_time or out_of_order or off_grid or optional_missing):
         repair = _repair_short_gaps(index, arrays, valid, variables, save_repair)
+    timeline = {}
+    if (freq == 'D' and index[0] == index[0].normalize() and
+            not (duplicate or invalid_time or out_of_order or off_grid or optional_missing)):
+        # Store runs of days by condition. 0 = valid, 1 = missing, 2 = invalid,
+        # 3 = both. Off-grid or ambiguous time axes need fixing before plotting.
+        quality = (~finite).any(axis=0).astype(np.uint8) + 2 * negative.any(axis=0).astype(np.uint8)
+        starts = np.r_[0, np.flatnonzero(quality[1:] != quality[:-1]) + 1]
+        if len(starts) <= 256:
+            runs = zip(starts, np.r_[starts[1:], len(index)], quality[starts])
+        else:
+            # Bound report size for frequently alternating daily quality. Shade
+            # dense bins as mixed whenever they contain more than one status.
+            starts = np.arange(0, len(index), math.ceil(len(index) / 256))
+            flags = np.bitwise_or.reduceat(1 << quality, starts)
+            status = [{1: 0, 2: 1, 4: 2, 8: 3}.get(int(flag), 4) for flag in flags]
+            runs = zip(starts, np.r_[starts[1:], len(index)], status)
+        timeline = {'coverageRuns': [[int(start), int(stop), int(code)] for start, stop, code in runs]}
     return {'status': status, 'window': [start.date().isoformat(), end.date().isoformat()], 'steps': len(index),
             'usableSteps': paired, 'missing': dict(zip(variables, map(int, (~finite).sum(axis=1)))),
             'outsideCoverage': dict(zip(variables, outside)), 'coverageByVariable': coverage,
-            'shortDailyWindow': short_daily_window, **continuous, **repair,
+            'shortDailyWindow': short_daily_window, **continuous, **repair, **timeline,
             **({'reason': 'no-usable-steps'} if paired == 0 else {}),
             **({'optionalMissing': optional_missing} if optional_missing else {}),
             'negative': dict(zip(variables, map(int, negative.sum(axis=1)))),
@@ -565,6 +626,10 @@ def _usability(params, archive=None):
     variables = params.get('variables') or VARS
     selected_basin = params.get('basinId')
     selected_unit = params.get('timeUnit') if selected_basin is not None else None
+    calibration = params.get('calibration')
+    selected_ids = set(calibration['basins']) if calibration else None
+    if calibration:
+        selected_unit = calibration['timeUnit']
     results = []
     loaders = []
     if reader == 'camels_us':
@@ -635,8 +700,11 @@ def _usability(params, archive=None):
             return {'status': 'unverified', 'reason': 'time-range', 'total': len(ids), 'results': []}, []
         for unit in params.get('timeUnits') or ['1D']:
             def load(basin, unit=unit):
+                read_period = selection
+                if calibration and unit in ('1h', '3h'):
+                    read_period = [selection[0], (pd.Timestamp(selection[1]) + pd.Timedelta(days=1)).date().isoformat()]
                 raw = ops._series_read_one({**params, 'gageIds': [basin], 'variables': list(variables),
-                                            'timeRange': selection, 'timeUnit': unit}, 'read_ts', reader, obj)
+                                            'timeRange': read_period, 'timeUnit': unit}, 'read_ts', reader, obj)
                 datasets = ops._as_unit_map(raw, unit)
                 dataset = datasets.get(unit)
                 if dataset is None and len(datasets) == 1:
@@ -665,6 +733,8 @@ def _usability(params, archive=None):
             ids = (selected_basin,) if selected_basin in ids else ()
         optional = loader[3] if len(loader) > 3 else ()
         for basin in ids:
+            if selected_ids is not None and basin not in selected_ids:
+                continue
             if targets is not None and (basin, unit) not in targets:
                 continue
             if windows is not None and (basin, unit) not in windows:
@@ -700,6 +770,18 @@ def _usability(params, archive=None):
                     row = {'status': 'blocked', 'reason': 'variables', 'missingVariables': missing}
                 elif freq is None:
                     row = {'status': 'blocked', 'reason': 'time-grid'}
+                elif calibration:
+                    step = calibration['modelStep']
+                    minimum = {'train': {'1Y': 2, '1M': 12}.get(step, 30),
+                               'validation': 1 if step in ('1M', '1Y') else 30}
+                    checks = [{'phase': phase, 'window': window,
+                               **_measure(series, freq, window, optional, variables, check_edges=True,
+                                          allow_negative_flow=calibration.get('allowNegativeFlow', False),
+                                          minimum_steps=minimum.get(phase, 1), model_step=step)}
+                              for phase, window in calibration['phases'].items()]
+                    rank = {'ready': 0, 'review': 1, 'insufficient': 2, 'blocked': 3}
+                    status = max((item['status'] for item in checks), key=rank.get)
+                    row = {'status': 'blocked' if status == 'insufficient' else status, 'phaseChecks': checks}
                 else:
                     window = windows[(basin, unit)] if windows is not None else period
                     row = _measure(series, freq, window, optional, variables, save_repair if archive else None)

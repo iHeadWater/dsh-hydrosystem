@@ -973,6 +973,30 @@ test('TC-15-62 批量 auto 真的并行（并发度受 workers 限制）', async
   assert.ok(peak <= 4, `并发度不得超过 workers=4，实测 ${peak}`)
 })
 
+test('自动并行报告内存限制，显式并行数会启动多个流域', async () => {
+  const system = { cpuCount: 15, freeMemBytes: 1536 * 1024 * 1024 }
+  const { deps } = makeDeps({ system })
+  const plans = []
+  const input = { ...BASE, basinId: undefined, basins: ['a', 'b', 'c'] }
+  const onWorkerPlan = plan => plans.push(plan)
+  await handleCalibrate(input, { ...deps, onWorkerPlan })
+  assert.deepEqual(plans[0], { workers: 1, limit: 'memory', freeMemBytes: system.freeMemBytes })
+
+  let active = 0
+  let peak = 0
+  await handleCalibrate({ ...input, parallel: 2 }, { ...deps, onWorkerPlan,
+    invokePython: async call => {
+      active++
+      peak = Math.max(peak, active)
+      await new Promise(resolve => setTimeout(resolve, 5))
+      active--
+      return { data: { ...CALIBRATE_DATA, basinId: call.params.basinId }, warnings: [] }
+    },
+  })
+  assert.deepEqual(plans[1], { workers: 2, limit: 'manual' })
+  assert.equal(peak, 2)
+})
+
 test('TC-15-63 单流域路径保持原样（不返回 batch 结构）', async () => {
   const { deps } = makeDeps({ system: { cpuCount: 15, freeMemBytes: 48 * 1024 * 1024 * 1024 } })
   const result = await handleCalibrate({ ...BASE }, deps)

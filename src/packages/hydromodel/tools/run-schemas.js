@@ -84,7 +84,7 @@ export function calibrateParameters() {
     parallel: {
       oneOf: [{ type: 'string', enum: ['auto', 'off'] }, { type: 'integer' }],
       description:
-        '多流域时的并行度：默认 "auto"（按本机核数与可用内存自动定，留一个核给宿主）；"off" 回到逐个串行；也可以给整数（1–32）显式指定进程数。',
+        '多流域并行度：默认 "auto"，运行中按 CPU 负载和空闲内存调整后续启动的流域，已启动的继续运行。1 或 "off" 始终串行，其他整数（2–32）指定固定并行数。',
     },
     allowConcurrentCalls: {
       ...BOOLEAN,
@@ -118,7 +118,7 @@ export function calibrateParameters() {
       description:
         '只改几个参数的范围，其余保持模型默认。形如 {"x1": [100, 800], "x3": [10, 120]}：键是参数名（hydro_model {action:"describe"} 可查），值是 [下限, 上限]。与 paramRangeFile 同时给时，这里的项覆盖文件里的同名参数。',
     },
-    basinArea: { ...NUMBER, description: '流域面积 km²；观测是 m³/s 时需要（登记表有 area 可省）。' },
+    basinArea: { ...NUMBER, description: '可选的流域面积覆盖值（km²）。默认逐流域读取数据集面积；批量率定建议省略。' },
     mainRiverLength: { ...NUMBER, description: '主河道长度 km；只有 dhf 模型需要。' },
     qc: { ...BOOLEAN, description: '率定前先质检（默认 true）；发现严重问题会拦住并给修复路径。' },
     allowNegativeFlow: {
@@ -237,7 +237,7 @@ export function calibrateBatchOutputSchema() {
       action: { ...STRING, required: true },
       mode: { ...STRING, required: true },
       state: { ...STRING, required: true },
-      workers: { type: 'integer', required: true },
+      workers: { type: 'integer', required: true, description: '本次实际达到的最高流域并行数。' },
       parallel: { ...STRING, required: true },
       items: { type: 'array', items: ITEM },
       summary: {

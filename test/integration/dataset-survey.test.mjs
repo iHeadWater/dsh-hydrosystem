@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { access, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -293,6 +293,15 @@ test('数据工具在无工作台时输出地图、文件清单及逐流域核�
       assert.deepEqual(adjusted.confirmed.find(row => row.id === 'B03').window, ['2000-01-02', timeRange[1]])
       assert.equal(adjusted.confirmed.some(row => row.id === 'B02'), false)
       await assert.rejects(checked.start({ dataset: 'survey', kind: 'adjust_usability', timeUnit: '1D' }), /没有待调整/)
+      const checksDir = join(config.stateRoot, 'dataset-audits')
+      const reportName = (await readdir(checksDir)).find(name => name.endsWith('-check_usability.json'))
+      const reportFile = join(checksDir, reportName)
+      const legacy = JSON.parse(await readFile(reportFile, 'utf8'))
+      delete legacy.result.results.find(row => row.id === 'B02').coverageRuns
+      await writeFile(reportFile, JSON.stringify(legacy))
+      const timeline = await checked.coverage('survey', 'B02', '1D')
+      assert.deepEqual(timeline.coverageRuns, [[0, 100, 0], [100, 101, 1], [101, 370, 0]])
+      assert.deepEqual(JSON.parse(await readFile(reportFile, 'utf8')), legacy)
     } finally {
       release()
       audits.dispose()

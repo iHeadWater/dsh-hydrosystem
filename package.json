@@ -34,7 +34,11 @@
     "README.md",
     "LICENSE",
     "CHANGELOG.md",
-    "vendor"
+    "vendor/hydrosystem/**/*.py",
+    "vendor/hydrosystem/materials/*.json",
+    "vendor/hydrosystem/README.md",
+    "vendor/hydrosystem/LICENSE",
+    "vendor/katex"
   ],
   "dsh": {
     "bundle": {

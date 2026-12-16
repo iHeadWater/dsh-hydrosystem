@@ -1,5 +1,5 @@
 // @ts-check
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { ERROR_CODES, HydroToolError } from '../bridge/errors.js'
 import { HYDROLOGIC_AUDIT_VARIABLES, readAuditVariables, readBasinAuditSelection, runDatasetSurvey, surveyRecord } from '../data/dataset-survey.js'
@@ -104,9 +104,9 @@ export function createDatasetAudits(deps) {
     return { ...job.selection, status: 'running', done: total ?? 0, total }
   }
 
-  async function readAudit(key, kind) {
+  async function readAudit(key, kind, savedOnly = false) {
     const live = active.get(key)
-    if (kind !== recheckKind && live?.kind === kind) return visibleState(live)
+    if (!savedOnly && kind !== recheckKind && live?.kind === kind) return visibleState(live)
     const file = fileOf(key, kind)
     const cached = unsaved.get(key + kind)
     if (cached) return cached
@@ -122,15 +122,35 @@ export function createDatasetAudits(deps) {
     return statusForRecord(await surveyRecord(dataset, deps), includeRechecks)
   }
 
-  async function statusForRecord(record, includeRechecks) {
+  async function continuousPeriods(dataset, timeUnit) {
+    const key = keyFor(await surveyRecord(dataset, deps))
+    const [usability, rechecks] = await Promise.all([
+      readAudit(key, 'check_usability', true), readAudit(key, recheckKind, true),
+    ])
+    const report = usability?.status === 'done' ? usability.result : null
+    const variables = report?.variables ?? HYDROLOGIC_AUDIT_VARIABLES
+    const rows = (report?.results ?? []).filter(row => row.unit === timeUnit).map(row => ({
+      id: row.id, unit: row.unit, status: row.status, window: row.window,
+      continuousUsableRange: row.continuousUsableRange, continuousUsableSteps: row.continuousUsableSteps,
+      steps: row.steps, usableSteps: row.usableSteps, reason: row.reason, negative: row.negative,
+      duplicate: row.duplicate, invalidTime: row.invalidTime, outOfOrder: row.outOfOrder, offGrid: row.offGrid,
+      missingVariables: row.missingVariables, optionalMissing: row.optionalMissing,
+    }))
+    const confirmed = collectConfirmed(rechecks ?? {}).filter(entry => entry.unit === timeUnit &&
+      variables.every(name => entry.variables.includes(name))).map(({ id, window }) => ({ id, window }))
+    return { continuousCoverage: { rows, confirmed }, checking: active.has(key) }
+  }
+
+  async function statusForRecord(record, includeRechecks, savedOnly = false) {
     const key = keyFor(record)
     const queries = includeRechecks ? [...kinds, recheckKind, repairKind, adjustKind] : kinds
-    const [integrity, usability, savedRechecks, repair, adjustment] = await Promise.all(queries.map((kind) => readAudit(key, kind)))
+    const [integrity, usability, savedRechecks, repair, adjustment] = await Promise.all(queries.map((kind) => readAudit(key, kind, savedOnly)))
     if (!includeRechecks) return { integrity, usability }
     const live = active.get(key)
     const { _confirmed, ...latest } = savedRechecks ?? {}
-    const rechecks = { ...latest, ...(live?.selectionKey ? { [live.selectionKey]: visibleState(live) } : {}) }
+    const rechecks = savedOnly ? latest : { ...latest, ...(live?.selectionKey ? { [live.selectionKey]: visibleState(live) } : {}) }
     return { integrity, usability, rechecks, confirmed: collectConfirmed(savedRechecks ?? {}),
+      ...(savedOnly ? { checking: Boolean(live) } : {}),
       ...(repair ? { repair: await withLegacyRepairDetails(repair) } : {}), ...(adjustment ? { adjustment } : {}) }
   }
 
@@ -284,17 +304,68 @@ export function createDatasetAudits(deps) {
   async function saveAudit(key, kind, output) {
     const file = fileOf(key, kind)
     const cacheKey = key + kind
+    const temporary = file ? file + '.' + randomUUID() + '.tmp' : null
     try {
-      if (!file) throw new Error('没有核查结果目录')
+      if (!temporary) throw new Error('没有核查结果目录')
       await io.fs.mkdir(storage)
-      await io.fs.writeFile(file + '.tmp', JSON.stringify(output), 'utf8')
-      await io.fs.rename(file + '.tmp', file)
+      await io.fs.writeFile(temporary, JSON.stringify(output), 'utf8')
+      await io.fs.rename(temporary, file)
       unsaved.delete(cacheKey)
     } catch (error) {
       io.logger?.warn?.(`hydrosystem: 未能保存数据集核查结果：${error}`)
       if (unsaved.size >= 8) unsaved.delete(unsaved.keys().next().value)
       unsaved.set(cacheKey, output)
+      if (temporary) await io.fs.rm(temporary).catch(() => {})
     }
+  }
+
+  function readCatalog(record, groups) {
+    return readAudit(keyFor(record), groups ? 'basin_catalog_groups' : 'basin_catalog')
+  }
+
+  function saveCatalog(record, groups, catalog) {
+    return saveAudit(keyFor(record), groups ? 'basin_catalog_groups' : 'basin_catalog', catalog)
+  }
+
+  async function readCalibrationChecks(record, scope) {
+    const saved = await readAudit(keyFor(record), 'calibration_preflight')
+    const rows = new Map()
+    for (const entry of Array.isArray(saved) ? saved : []) {
+      if (!Array.isArray(entry?.rows) || typeof entry.scope !== 'string') continue
+      let legacyAt
+      if (entry.scope !== scope) {
+        if (!entry.scope.startsWith(scope.slice(0, -1) + ',')) continue
+        try { legacyAt = JSON.parse(entry.scope).at(-1) }
+        catch { continue }
+        if (typeof legacyAt !== 'string') continue
+      }
+      for (const row of entry.rows) {
+        if (row?.id && !rows.has(row.id)) rows.set(row.id, legacyAt === undefined ? row : { ...row, checkedAt: legacyAt })
+      }
+    }
+    return [...rows.values()]
+  }
+
+  async function saveCalibrationChecks(record, scope, rows) {
+    const key = keyFor(record)
+    const saved = await readAudit(key, 'calibration_preflight')
+    const previous = Array.isArray(saved) ? saved.filter(entry => entry.scope !== scope) : []
+    await saveAudit(key, 'calibration_preflight', [{ scope, rows }, ...previous].slice(0, 8))
+  }
+
+  async function coverage(dataset, basinId, timeUnit) {
+    const record = await surveyRecord(dataset, deps)
+    const saved = await readAudit(keyFor(record), 'check_usability', true)
+    const result = saved?.status === 'done' ? saved.result : null
+    const row = result?.results?.find(item => item.id === basinId && item.unit === timeUnit)
+    if (!row?.window || timeUnit !== '1D') {
+      throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '当前报告没有可绘制的日尺度核查时段。')
+    }
+    if (row.coverageRuns) return row
+    const fresh = await runDatasetSurvey('check_usability', {
+      dataset, basinId, timeUnit, timeRange: row.window, variables: result.variables,
+    }, deps, { record, python: { timeoutMs: 30_000 } })
+    return fresh.results?.[0] ?? null
   }
 
   async function repairAudit(record, report, targets, python) {
@@ -326,7 +397,8 @@ export function createDatasetAudits(deps) {
   }
 
   return {
-    sizeFor, status, statusForRecord, start, cancel,
+    sizeFor, status, statusForRecord, continuousPeriods, start, cancel, coverage, readCatalog, saveCatalog,
+    readCalibrationChecks, saveCalibrationChecks,
     map: (dataset) => runDatasetSurvey('basin_map', { dataset }, deps),
     dispose: () => { for (const job of active.values()) stop(job, 'cancelled', '插件已关闭，核查已停止。') },
   }

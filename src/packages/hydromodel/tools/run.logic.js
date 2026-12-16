@@ -13,7 +13,7 @@ import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 
 import { ERROR_CODES, HydroToolError } from '../../../bridge/errors.js'
 import { modelFrequency, warmupDefault, depthUnit, calendarError, minimumDays, supportsSource } from '../clock.js'
-import { TIME_UNITS } from '../../../data/readers.js'
+import { isFloodEventDataset, TIME_UNITS } from '../../../data/readers.js'
 import {
   CALIBRATABLE_MODEL_IDS,
   ALGORITHMS,
@@ -79,6 +79,7 @@ export function calibrateTimeoutFor(preset, config) {
   return safeBase
 }
 
+/** @typedef {{workers: number, limit: string|null, freeMemBytes?: number}} WorkerPlan */
 /**
  * @typedef {object} RunDeps
  * @property {any} config
@@ -91,7 +92,8 @@ export function calibrateTimeoutFor(preset, config) {
  * @property {ReturnType<typeof import('../external-models.js').createExternalModels>} [externalModels]
  * @property {AbortSignal} [signal] - 取消信号（面板任务用）；aborted 时不起子进程、批量不再起剩余流域。
  * @property {(progress: Record<string, any>) => void} [onProgress]
- * @property {{ cpuCount?: number, freeMemBytes?: number }} [system]
+ * @property {(plan: WorkerPlan) => void} [onWorkerPlan]
+ * @property {{ cpuCount?: number, freeMemBytes?: number, readCpuTimes?: () => {idle: number, total: number} }} [system]
  * @property {() => number} [now]
  */
 
@@ -327,6 +329,7 @@ async function resolveDataset(deps, dataset) {
     id,
     reader,
     uri,
+    kind: record.kind,
     timeUnits: Array.isArray(record.timeUnits) ? record.timeUnits.map(String) : null,
     updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : null,
   }
@@ -438,6 +441,9 @@ async function calibrateOne(basinId, input, deps) {
   }
 
   const dataset = await resolveDataset(deps, input?.dataset)
+  if (isFloodEventDataset(dataset)) {
+    throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '场次洪水率定暂未支持，正在开发。')
+  }
 
   const nParams = external ? external.parameters.length : nParamsOf(model)
   const givenParams = isPlainObject(input?.algorithmParams) ? { ...input.algorithmParams } : {}
@@ -486,13 +492,12 @@ async function calibrateOne(basinId, input, deps) {
   }
 
   if (!external && model === 'dhf') {
-    const area = input?.basinArea === undefined ? null : positiveNumber(input.basinArea, 'basinArea')
     const length = input?.mainRiverLength === undefined ? null : positiveNumber(input.mainRiverLength, 'mainRiverLength')
-    if (area === null || length === null) {
+    if (length === null) {
       throw new HydroToolError(
         ERROR_CODES.INVALID_INPUT,
-        'dhf 模型需要 basinArea（km²）与 mainRiverLength（km）。',
-        { details: { hint: '这两个量不在数据集登记表里，要显式给：dhf 用它们算汇流时间。' } },
+        'dhf 模型需要主河道长度 mainRiverLength（km）。',
+        { details: { hint: '流域面积由数据集读取；请提供该流域的主河道长度，用于计算汇流时间。' } },
       )
     }
   }
@@ -561,6 +566,12 @@ async function calibrateOne(basinId, input, deps) {
     storeParams.basinArea = params.basinArea ?? null
     storeParams.allowNegativeFlow = params.allowNegativeFlow === true
   }
+  if (!external && model === 'dhf') {
+    storeParams.basinArea = params.basinArea ?? null
+    storeParams.mainRiverLength = params.mainRiverLength
+  }
+  // 内置模型显式给了 basinArea 覆盖时也要进复用键，否则同一流域换面积会误命中旧产物。
+  if (!external && model !== 'dhf' && params.basinArea !== undefined) storeParams.basinArea = params.basinArea
   const artifacts = deps.artifacts
   if (input?.reuse !== false && input?.force !== true && artifacts !== undefined && typeof artifacts.find === 'function') {
     const found = await artifacts.find({
@@ -927,6 +938,7 @@ export const MAX_BATCH_BASINS = 32
 const BYTES_PER_WORKER = 512 * 1024 * 1024
 /** 给宿主与系统留的余量。 */
 const MEMORY_RESERVE_BYTES = 2 * 1024 * 1024 * 1024
+const RESOURCE_SAMPLE_MS = 3000
 
 /**
  * 算出这次跑几个进程。
@@ -939,12 +951,16 @@ const MEMORY_RESERVE_BYTES = 2 * 1024 * 1024 * 1024
  * @returns {number}
  */
 export function resolveWorkers(spec) {
+  return calibrationWorkerPlan(spec).workers
+}
+
+function calibrationWorkerPlan(spec) {
   const basins = Math.max(1, Math.floor(Number(spec.basinCount) || 1))
   const requested = spec.parallel
-  if (requested === 'off' || requested === 1) return 1
+  if (requested === 'off' || requested === 1) return { workers: 1, limit: 'manual' }
   if (typeof requested === 'number' && Number.isFinite(requested)) {
     const wanted = Math.max(1, Math.min(MAX_BATCH_BASINS, Math.floor(requested)))
-    return Math.min(basins, wanted)
+    return { workers: Math.min(basins, wanted), limit: 'manual' }
   }
   const cpu = Number(spec.cpuCount)
   const byCpu = Number.isFinite(cpu) && cpu > 0 ? Math.max(1, Math.floor(cpu) - 1) : 1
@@ -952,7 +968,48 @@ export function resolveWorkers(spec) {
   const byMemory = Number.isFinite(free) && free > 0
     ? Math.max(1, Math.floor((free - MEMORY_RESERVE_BYTES) / BYTES_PER_WORKER))
     : DEFAULT_PARALLEL_CAP
-  return Math.max(1, Math.min(basins, byCpu, byMemory, DEFAULT_PARALLEL_CAP))
+  const workers = Math.min(basins, byCpu, byMemory, DEFAULT_PARALLEL_CAP)
+  const limit = byMemory === workers && workers < Math.min(basins, byCpu, DEFAULT_PARALLEL_CAP)
+    ? 'memory' : byCpu === workers && workers < Math.min(basins, DEFAULT_PARALLEL_CAP) ? 'cpu' : null
+  return { workers, limit, ...(limit === 'memory' ? { freeMemBytes: free } : {}) }
+}
+
+/**
+ * @param {RunDeps['system']} system
+ * @param {number} basinCount
+ * @param {RunDeps['onWorkerPlan']} [report]
+ */
+function adaptiveWorkerPlan(system, basinCount, report) {
+  if (!system?.readCpuTimes || !(system.cpuCount > 2) || basinCount < 2) return null
+  const { cpuCount, readCpuTimes } = system
+  const ceiling = Math.min(basinCount, cpuCount - 1, DEFAULT_PARALLEL_CAP)
+  let previous = readCpuTimes()
+  /** @type {WorkerPlan} */
+  let plan = { workers: 1, limit: 'load' }
+  report?.(plan)
+  return function refresh(running) {
+    const current = readCpuTimes()
+    const elapsed = current.total - previous.total
+    const idle = current.idle - previous.idle
+    previous = current
+    // 当前空闲量已经扣除了在跑的任务，只用它判断还能增开多少。
+    const idleSlots = elapsed > 0 && idle >= 0 && idle <= elapsed
+      ? Math.floor(cpuCount * idle / elapsed - 1) : 0
+    const byCpu = Math.max(1, running + idleSlots)
+    const free = system.freeMemBytes
+    const byMemory = typeof free === 'number' && Number.isFinite(free)
+      ? Math.max(1, running + Math.floor((free - MEMORY_RESERVE_BYTES) / BYTES_PER_WORKER))
+      : 1
+    const capacity = Math.min(ceiling, byCpu, byMemory)
+    // 给刚启动的 Python 进程留一个采样周期来申请内存、进入计算阶段。
+    const workers = Math.min(capacity, plan.workers + 1)
+    const limit = capacity === ceiling ? null : byMemory === capacity ? 'memory' : 'load'
+    if (workers !== plan.workers || limit !== plan.limit) {
+      plan = { workers, limit, ...(limit === 'memory' ? { freeMemBytes: free } : {}) }
+      report?.(plan)
+    }
+    return workers
+  }
 }
 
 /** 率定档位：fast（默认，时间优先）/ precise（质量优先）/ custom（用户给参数）。 */
@@ -1037,36 +1094,61 @@ export function readBasins(input, limit = MAX_BATCH_BASINS) {
 }
 
 /**
- * 以固定并发度跑一组任务（顺序无关，结果按输入顺序返回）。
- *
- * 不用 Promise.all(items.map(fn)) 是因为那样会一次把 N 个率定全发起来——
- * 15 个流域就 15 个进程，恰好是我们要防的事。
+ * 按当前并行上限派发任务，结果按输入顺序返回。降低上限时等待已有任务自然结束。
  *
  * @template T, R
  * @param {T[]} items
- * @param {number} limit
+ * @param {number} initialLimit
  * @param {(item: T, index: number) => Promise<R>} worker
- * @returns {Promise<R[]>}
+ * @param {AbortSignal} [signal]
+ * @param {(running: number) => number} [refreshLimit]
+ * @returns {Promise<{results: R[], peak: number}>}
  */
-async function runWithLimit(items, limit, worker, signal) {
+function runWithLimit(items, initialLimit, worker, signal, refreshLimit) {
   const results = new Array(items.length)
   let next = 0
-  const runners = []
-  const size = Math.max(1, Math.min(limit, items.length))
-  for (let slot = 0; slot < size; slot += 1) {
-    runners.push((async () => {
-      for (;;) {
-        // 取消后不再取新任务（审阅 P0-3）：剩余流域一个子进程都不起。
-        if (signal?.aborted === true) return
-        const index = next
-        next += 1
-        if (index >= items.length) return
-        results[index] = await worker(items[index], index)
+  let running = 0
+  let peak = 0
+  let limit = initialLimit
+  return new Promise((resolve, reject) => {
+    let failed = false
+    let failure
+    const timer = refreshLimit ? setInterval(() => {
+      if (!signal?.aborted) {
+        try {
+          limit = refreshLimit(running)
+        } catch (error) {
+          failed = true
+          failure = error
+        }
       }
-    })())
-  }
-  await Promise.all(runners)
-  return results
+      dispatch()
+    }, RESOURCE_SAMPLE_MS) : null
+
+    function dispatch() {
+      while (!failed && !signal?.aborted && running < limit && next < items.length) {
+        const index = next++
+        running++
+        peak = Math.max(peak, running)
+        worker(items[index], index).then(
+          result => { results[index] = result },
+          error => { failed = true; failure = error },
+        ).then(() => {
+          running--
+          dispatch()
+        })
+      }
+      if (failed || signal?.aborted || next === items.length) {
+        if (timer !== null) clearInterval(timer)
+        if (running === 0) {
+          if (failed) reject(failure)
+          else resolve({ results, peak })
+        }
+      }
+    }
+
+    dispatch()
+  })
 }
 
 function batchItemFromResult(basinId, result) {
@@ -1132,7 +1214,7 @@ function batchItemCancelled(basinId) {
  *
  * 为什么不让 agent 直接并发调用这个工具：那样每个调用各自抢产物库写锁、
  * 各自判断并发度，最后同时起来 N 个进程把 CPU 打满。batch 把并发关在一个调用里，
- * 并发度由 `resolveWorkers` 统一决定，并且**某个流域失败不影响其它流域**。
+ * 自动按资源负载调整并行度，手动按指定数量执行。某个流域失败不影响其它流域。
  */
 export async function handleCalibrateBatch(input, deps) {
   const basins = readBasins(input)
@@ -1140,14 +1222,16 @@ export async function handleCalibrateBatch(input, deps) {
     throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '接入模型每次率定一个流域。')
   }
   const parallel = readParallel(input?.parallel)
-  const workers = resolveWorkers({
+  const workerPlan = calibrationWorkerPlan({
     basinCount: basins.length,
     parallel,
     cpuCount: deps.system?.cpuCount,
     freeMemBytes: deps.system?.freeMemBytes,
   })
+  const refreshLimit = parallel === 'auto' ? adaptiveWorkerPlan(deps.system, basins.length, deps.onWorkerPlan) : null
+  if (!refreshLimit) deps.onWorkerPlan?.(workerPlan)
   const startedAt = typeof deps.now === 'function' ? deps.now() : Date.now()
-  const results = await runWithLimit(basins, workers, async (basinId) => {
+  const { results, peak } = await runWithLimit(basins, refreshLimit ? 1 : workerPlan.workers, async (basinId) => {
     // 取消后不再起子进程（审阅 P0-3）：先于 calibrateOne 检查。
     if (deps.signal?.aborted === true) return batchItemCancelled(basinId)
     try {
@@ -1159,11 +1243,11 @@ export async function handleCalibrateBatch(input, deps) {
       // 不该让另外 9 个流域的结果一起丢掉。
       return batchItemFromError(basinId, error)
     }
-  }, deps.signal)
+  }, deps.signal, refreshLimit ?? undefined)
   // runWithLimit 取消后不再取新任务，未排到的槽位是空洞 → 补成「已取消」。
   // 用 Array.from 而非 .map：稀疏数组的 .map 会跳过空洞，留下 undefined。
   const items = Array.from({ length: basins.length }, (_, index) => results[index] ?? batchItemCancelled(basins[index]))
-  return summarizeCalibration(items, workers, parallel, startedAt, deps)
+  return summarizeCalibration(items, peak, parallel, startedAt, deps)
 }
 
 /** 按批执行一个后台任务，已完成的批次可在任务结束前查看。 */
@@ -1296,7 +1380,11 @@ export async function handleSimulate(input, deps, options = {}) {
   if (external) {
     params.modelRef = external.modelRef
     params.externalModel = { source: external.source, manifest: external.manifest }
-    if (params.basinArea === undefined && typeof recovered?.basinArea === 'number') params.basinArea = recovered.basinArea
+  }
+  if (params.basinArea === undefined && typeof recovered?.basinArea === 'number') params.basinArea = recovered.basinArea
+  if (!external && model === 'dhf') {
+    const riverLength = input?.mainRiverLength ?? recovered?.mainRiverLength
+    if (riverLength !== undefined) params.mainRiverLength = positiveNumber(riverLength, 'mainRiverLength')
   }
 
   const artifacts = deps.artifacts
@@ -1311,6 +1399,12 @@ export async function handleSimulate(input, deps, options = {}) {
     storeParams.allowNegativeFlow = params.allowNegativeFlow === true
     storeParams.datasetRecordUpdatedAt = dataset.updatedAt
   }
+  if (!external && model === 'dhf') {
+    storeParams.basinArea = params.basinArea ?? null
+    storeParams.mainRiverLength = params.mainRiverLength ?? null
+    storeParams.datasetRecordUpdatedAt = dataset.updatedAt
+  }
+  if (!external && model !== 'dhf' && params.basinArea !== undefined) storeParams.basinArea = params.basinArea
   if (input?.reuse !== false && input?.force !== true && artifacts !== undefined && typeof artifacts.find === 'function') {
     const found = await artifacts.find({
       class: SIMULATION_CLASS,
@@ -1520,7 +1614,7 @@ export const CALIBRATE_DESCRIPTION = [
     + '真实评估次数 evaluations、是否收敛 converged。评估次数与机器无关（说明这个流域有多难）；'
     + 'predictedSeconds 只是「模型求值」部分的预计耗时，不含读数据与进程启动，别拿它当总墙钟。',
   '- 产物永久保留（同参数命中会直接复用，force:true 可强制重算）。',
-  '- 多个流域：用 basins:["a","b"] 一次跑完，默认按本机核数与可用内存自动定并行度（留一个核给宿主）；parallel:"off" 回到逐个串行，也可以给整数显式指定进程数。某个流域失败不影响其它（结果里逐条报）。',
+  '- 多个流域：用 basins:["a","b"] 一次运行。默认按 CPU 负载与空闲内存动态调整后续启动的流域，已开始的流域继续运行。parallel:1 或 parallel:"off" 始终串行，其他整数指定固定进程数。某个流域失败不影响其它。',
   '- 真正的多进程并行发生在一次调用内部；默认不允许 agent 在一轮里并发调用本工具，要那样做必须显式传 allowConcurrentCalls:true（会自己抢 CPU，只在你确认机器够用时要）。',
   RUN_DESCRIPTION_TAIL,
 ].join('\n')

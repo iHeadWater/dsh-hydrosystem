@@ -340,9 +340,12 @@ def _basin_area(obj, params, basin):
     explicit = params.get('basinArea')
     if explicit is not None:
         try:
-            return float(explicit)
+            area = float(explicit)
         except (TypeError, ValueError):
             raise HydroError('INVALID_INPUT', 'basinArea 必须是数字（km²）。')
+        if not math.isfinite(area) or area <= 0:
+            raise HydroError('INVALID_INPUT', 'basinArea 必须是大于零的有限数值（km²）。')
+        return area
     try:
         areas = obj.read_area([basin])
         # 上游两种返回形状都见过：Dataset（``data_vars['area']``）与 DataArray。
@@ -354,7 +357,9 @@ def _basin_area(obj, params, basin):
         values = getattr(areas, 'values', areas)
         flat = list(values.flatten()) if hasattr(values, 'flatten') else list(values)
         if flat:
-            return float(flat[0])
+            area = float(flat[0])
+            if math.isfinite(area) and area > 0:
+                return area
     except Exception:  # noqa: BLE001 - 上游取不到就是取不到，走统一报错
         pass
     return None
@@ -458,8 +463,8 @@ def _prepare_observed_flow(flow, params):
     返回 (清洗后的序列, 提示清单)。三条规则：
     1. 精确重复的负常数 → 当缺测（NaN），并说明发现的是什么值、多少个；
     2. 清洗后仍有负值 → 只提示（含个数、占比、最小值），不拦；
-    3. 清洗后均值 ≤0 或负值占比 >20% → 拒绝，除非用户显式 allowNegativeFlow
-       （那时按 0 截断并提示）。
+    3. 清洗后均值 ≤0 或负值占比 >20% → 拒绝；用户显式 allowNegativeFlow 时
+       负值一律按 0 截断并提示。
     """
     import numpy as np
 
@@ -488,23 +493,23 @@ def _prepare_observed_flow(flow, params):
     if negative:
         detail = '观测流量里有 %d 个负值（%.2f%%，最小值 %.4f）。' % (
             negative, share * 100.0, float(finite.min()))
-        if float(finite.mean()) <= 0.0 or share > 0.2:
-            if not allow:
-                raise HydroError(
-                    'INVALID_INPUT',
-                    detail + '负值占比或均值已经超过率定的合理范围，直接拟合会把参数带偏。',
-                    {
-                        'hint': '两条路：①先用 hydro_qc {action:"check"} 与 hydro_inspect 看这段'
-                                '时期的缺测/异常值分布，确认是填充值、单位问题还是真实负流量'
-                                '（潮汐河段/回水）；②确认数据没问题、只是要硬跑，就传 '
-                                'allowNegativeFlow:true，负值按 0 处理后再率定。',
-                        'negativeCount': negative,
-                        'negativeShare': round(share, 4),
-                        'meanFlow': round(float(finite.mean()), 4),
-                    },
-                )
+        if allow:
             values = np.where(np.isfinite(values) & (values < 0), 0.0, values)
             warnings.append(detail + '已按你的要求继续，负值按 0 处理。')
+        elif float(finite.mean()) <= 0.0 or share > 0.2:
+            raise HydroError(
+                'INVALID_INPUT',
+                detail + '负值占比或均值已经超过率定的合理范围，直接拟合会把参数带偏。',
+                {
+                    'hint': '两条路：①先用 hydro_qc {action:"check"} 与 hydro_inspect 看这段'
+                            '时期的缺测/异常值分布，确认是填充值、单位问题还是真实负流量'
+                            '（潮汐河段/回水）；②确认数据没问题、只是要硬跑，就传 '
+                            'allowNegativeFlow:true，负值按 0 处理后再率定。',
+                    'negativeCount': negative,
+                    'negativeShare': round(share, 4),
+                    'meanFlow': round(float(finite.mean()), 4),
+                },
+            )
         else:
             warnings.append(detail + '负流量通常是站点基准或面积换算问题，会让目标函数失真。')
     return values, warnings
@@ -726,8 +731,16 @@ def load_inputs(params):
     flow, flow_warnings = _prepare_observed_flow(flow, params)
     warnings.extend(flow_warnings)
 
+    area = _basin_area(obj, params, basin)
+    river_length = params.get('mainRiverLength')
+    if params.get('model') == 'dhf' and params.get('externalModel') is None:
+        if area is None:
+            raise HydroError('INVALID_INPUT', '大伙房模型需要流域 %s 的面积（km²）。' % basin,
+                             {'hint': '请在数据集属性中补充有效的流域面积。'})
+        if river_length is None or not math.isfinite(float(river_length)) or float(river_length) <= 0:
+            raise HydroError('INVALID_INPUT', '大伙房模型需要有效的主河道长度（km）。')
+        river_length = float(river_length)
     if flow_unit.lower() in _VOLUME_UNITS or flow_unit == '' and float(np.nanmax(flow)) > 50.0:
-        area = _basin_area(obj, params, basin)
         if not area:
             raise HydroError(
                 'UNIT_MISMATCH',
@@ -768,7 +781,8 @@ def load_inputs(params):
         'prcp': prcp,
         'pet': pet,
         'flow': flow,
-        'basinArea': _basin_area(obj, params, basin),
+        'basinArea': area,
+        'mainRiverLength': river_length,
         'timeUnit': target, 'durations': output_hours,
         'stepHours': {'1D': 24., '1H': 1.}.get(target),
         'warnings': warnings,
@@ -992,6 +1006,8 @@ def _simulate_model(model, inputs, physical, warmup, time_step_hours):
         'normalized_params': False,
         **({'time_interval_hours': float(time_step_hours)} if time_step_hours else {}),
     }
+    if model == 'dhf':
+        kwargs.update(basin_area=inputs['basinArea'], main_river_length=inputs['mainRiverLength'])
     trace = inputs.get('_comparison')
     if trace is not None:
         kwargs['return_state'] = True
@@ -1138,8 +1154,11 @@ class _StaticLoader(object):
         return self._payload['pAndE'], self._payload['qobs']
 
     def get_basin_configs(self):
-        area = self._payload.get('basinArea')
-        return {basin: {'basin_area': area} for basin in self.basin_ids}
+        config = {'basin_area': self._payload.get('basinArea')}
+        length = self._payload.get('mainRiverLength')
+        if length is not None:
+            config['main_river_length'] = length
+        return {basin: dict(config) for basin in self.basin_ids}
 
 
 def _masked_loss(name, invalid_value=1e6, minimum=30):
@@ -1176,6 +1195,11 @@ def _calibration_config(params, inputs, warmup_steps, output_dir, experiment, pa
     model = _require(params, 'model')
     algorithm = str(params.get('algorithm') or 'SCE_UA')
     algorithm_params = dict(params.get('algorithmParams') or {})
+    if algorithm == 'SCE_UA':
+        if 'percento' in algorithm_params:
+            algorithm_params.setdefault('pcento', algorithm_params['percento'])
+        if 'seed' in algorithm_params:
+            algorithm_params.setdefault('random_seed', algorithm_params['seed'])
     config = {
         'data_cfgs': {
             'basin_ids': [inputs['basin']],
@@ -1569,6 +1593,7 @@ def _fit_native(params, model, inputs, effective_warmup, output_dir, experiment,
     _StaticLoader.payload = {
         'basinIds': [inputs['basin']],
         'basinArea': _basin_area_from(params, inputs),
+        'mainRiverLength': inputs.get('mainRiverLength'),
         'pAndE': np.stack([inputs['prcp'], inputs['pet']], axis=1)[:, None, :],
         'qobs': inputs['flow'][:, None, None],
     }
@@ -1710,6 +1735,8 @@ def op_calibrate(params):
         preset, algorithm_name, n_params, eval_seconds, params.get('algorithmParams')
     )
     params['algorithmParams'] = planned_params
+    if preset == 'custom' and algorithm_name == 'SCE_UA' and 'rep' in planned_params:
+        plan['plannedEvaluations'] = int(planned_params['rep'])
 
     flow = inputs['flow'][warmup_steps:train_end]
     finite = _finite(flow)
@@ -1726,8 +1753,6 @@ def op_calibrate(params):
     output_dir = _staging_dir(params)
     experiment = 'run'
     if local_fit:
-        if preset == 'custom':
-            plan['plannedEvaluations'] = int(planned_params['rep'])
         _report_progress(params, 'optimizing', evaluations=0, plannedEvaluations=plan.get('plannedEvaluations'),
                          warmupSteps=effective_warmup, parameterRanges=bounds)
         config = _calibration_config(params, inputs, effective_warmup, output_dir, experiment)
@@ -1806,8 +1831,10 @@ def op_calibrate(params):
         'evaluationBudget': dict(plan, evaluations=evaluations, converged=converged,
                                  algorithmParams=dict(planned_params)),
     }
-    if external and params.get('basinArea') is not None:
+    if params.get('basinArea') is not None:
         contract['basinArea'] = params['basinArea']
+    if not external and model == 'dhf':
+        contract['mainRiverLength'] = inputs['mainRiverLength']
     contract_path = os.path.join(output_dir, 'calibration.json')
     with open(contract_path + '.partial', 'w', encoding='utf-8') as handle:
         json.dump(contract, handle, ensure_ascii=False, indent=2, default=str)

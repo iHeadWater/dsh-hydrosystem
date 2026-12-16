@@ -144,6 +144,7 @@ export function apply(ctx, config) {
       logger: io.logger,
     })
     const calibrationJobs = {
+      calibrationPreflight: panelService.calibrationPreflight,
       startCalibration: panelService.startCalibration,
       calibrationJob: panelService.calibrationJob,
       cancelCalibration: panelService.cancelCalibration,

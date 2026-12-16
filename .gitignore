@@ -20,6 +20,7 @@ coverage/
 
 # 健壮性测试临时目录
 test/robustness/.tmp/
+test/robustness-p4/.tmp/
 
 # Python 测试字节码缓存
 .pycache-tmp/
@@ -38,3 +39,15 @@ __pycache__/
 # UI 静态预览（scripts/render-ui-preview.mjs 生成）
 .ui-preview/
 .dsh-vision-router/
+
+# 内部开发文档与评审材料（仅本地保留，不随公开仓库发布）
+/PLAN.md
+/KNOWN-ISSUES.md
+/specs/
+/docs/ACCEPTANCE-P8.md
+/docs/DATA-MANAGEMENT.md
+/docs/HYDROMODEL-DESIGN.md
+/docs/UPSTREAM-API.md
+/docs/development/
+/docs/ui-concept.html
+/test/model-graph-review/

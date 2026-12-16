@@ -127,10 +127,19 @@ export function createHydromodelCore({ config, io }) {
     script: fileURLToPath(new URL(`./python/${scriptName}`, import.meta.url)),
   })
 
-  // 本机能力：批量率定用它决定开几个进程（核数-1、留 2GB 余量，上限 8）。
+  // 两次 CPU 时间快照的差值反映采样区间内的实际负载。
   const system = {
     cpuCount: typeof availableParallelism === 'function' ? availableParallelism() : cpus().length,
     get freeMemBytes() { return freemem() },
+    readCpuTimes() {
+      let idle = 0
+      let total = 0
+      for (const { times } of cpus()) {
+        idle += times.idle
+        total += times.user + times.nice + times.sys + times.idle + times.irq
+      }
+      return { idle, total }
+    },
   }
 
   const invoker = makeInvoker({ config, io, runtime })

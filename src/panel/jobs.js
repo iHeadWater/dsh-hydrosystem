@@ -219,7 +219,12 @@ export function createJobManager({ io, jobsDir, runCalibration, logger, now, max
       controller.signal.throwIfAborted()
       const result = await runCalibration(payload, controller.signal, kind, (event) => {
         if (entry.view.status !== 'running') return
-        const { parameterRanges, ...progress } = event
+        const { parameterRanges, workerPlan, ...progress } = event
+        if (workerPlan) {
+          entry.view.settings = { ...entry.view.settings, workerPlan }
+          void save(entry)
+          return
+        }
         const index = entry.basinIndexes.get(progress.basinId)
         if (index !== undefined && entry.view.progress) {
           entry.view.progress[index] = { ...entry.view.progress[index], ...progress }

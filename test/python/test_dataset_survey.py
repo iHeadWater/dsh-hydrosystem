@@ -107,6 +107,14 @@ class MeasureOptionalTest(unittest.TestCase):
         self.assertEqual(row['usableSteps'], 400)
         self.assertEqual(row['negative'], {'temperature_min': 0})
 
+    def test_coverage_timeline_preserves_valid_data_after_internal_gap(self):
+        import numpy as np
+        flow = self.flow.copy()
+        flow.iloc[5:7] = np.nan
+        flow.iloc[7] = -1
+        row = self.module._measure([flow], 'D', None, variables=['streamflow'])
+        self.assertEqual(row['coverageRuns'], [[0, 5, 0], [5, 7, 1], [7, 8, 2], [8, 400, 0]])
+
     def test_repair_interpolates_only_short_internal_runs(self):
         import numpy as np
         flow = self.flow.copy()
@@ -130,6 +138,28 @@ class MeasureOptionalTest(unittest.TestCase):
         row = self.module._measure([bad_precip, self.pet_nan, self.flow], 'D', None, self.opt)
         self.assertEqual(row['status'], 'blocked')
         self.assertEqual(row['reason'], 'no-usable-steps')
+
+    def test_model_step_counts_whole_target_windows(self):
+        """月模型读日数据：缺整月时按目标步数算不够 12 个月，不能拿 334 个有效日放行。"""
+        import numpy as np
+        import pandas as pd
+        idx = pd.date_range('2001-01-01', '2001-12-31', freq='D')
+        precip = pd.Series(5.0, index=idx)
+        pet = pd.Series(3.0, index=idx)
+        flow = pd.Series(2.0, index=idx)
+        flow.iloc[59:90] = np.nan  # 2001 年 3 月整月缺测
+        row = self.module._measure(
+            [precip, pet, flow], 'D', ('2001-01-01', '2001-12-31'),
+            variables=['precipitation', 'potential_evapotranspiration', 'streamflow'],
+            check_edges=True, minimum_steps=12, model_step='1M')
+        self.assertEqual(row['status'], 'insufficient')
+        self.assertEqual(row['reason'], 'too-few-steps')
+        self.assertEqual(row['usableSteps'], 11)
+        usable = np.ones(len(idx), dtype=bool)
+        usable[59:90] = False
+        self.assertEqual(int(usable.sum()), 334)
+        self.assertEqual(self.module._model_step_count(usable, idx, 'D', '1M'), 11)
+        self.assertEqual(self.module._model_step_count(np.ones(len(idx), dtype=bool), idx, 'D', '1M'), 12)
 
 
 @unittest.skipUnless(HAVE_DATA_LIBS, '需要 numpy/pandas')

@@ -419,7 +419,10 @@ export function registerPanelRoutes({ ctx, service, io }) {
   reg({ kind: 'exact', path: `${API_PREFIX}/calibration-plan`, resource: readRoute('plan', (q) =>
     service.calibrationPlan(q.get('dataset') ?? '', q.get('model') ?? undefined, warmupOf(q),
       q.get('modelRef') ?? undefined, q.get('algorithm') ?? undefined, q.get('basin') ?? undefined,
-      q.has('auditStart') && q.has('auditEnd') ? { start: q.get('auditStart'), end: q.get('auditEnd') } : undefined, q.get('timeUnit') ?? undefined)) })
+      q.has('auditStart') && q.has('auditEnd') ? { start: q.get('auditStart'), end: q.get('auditEnd') } : undefined, q.get('timeUnit') ?? undefined,
+      (q.get('basins') ?? '').split(',').map((id) => id.trim()).filter(Boolean))) })
+  reg({ kind: 'exact', path: `${API_PREFIX}/calibration-preflight`, handler: writeRoute('data', (payload) =>
+    service.calibrationPreflight(payload)) })
   reg({ kind: 'exact', path: `${API_PREFIX}/calibration-data`, handler: writeRoute('data', (payload) =>
     service.calibrationData(payload)) })
   reg({ kind: 'exact', path: `${API_PREFIX}/calibration-job`, resource: readRoute('job', (q) => service.calibrationJob(q.get('id') ?? '')) })
@@ -429,7 +432,10 @@ export function registerPanelRoutes({ ctx, service, io }) {
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-map`, resource: readRoute('map', (q) =>
     service.datasetAudits.map(q.get('dataset') ?? '')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-audit`, resource: readRoute('audits', (q) =>
-    service.datasetAudits.status(q.get('dataset') ?? '', q.get('rechecks') === '1')) })
+    q.get('view') === 'continuous' ? service.datasetAudits.continuousPeriods(q.get('dataset') ?? '', q.get('timeUnit') ?? '')
+      : service.datasetAudits.status(q.get('dataset') ?? '', q.get('rechecks') === '1')) })
+  reg({ kind: 'exact', path: `${API_PREFIX}/dataset-audit-coverage`, resource: readRoute('coverage', (q) =>
+    service.datasetAudits.coverage(q.get('dataset') ?? '', q.get('basinId') ?? '', q.get('timeUnit') ?? '')) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-downloads`, resource: readRoute('downloads', () =>
     service.datasetDownloads.list()) })
   reg({ kind: 'exact', path: `${API_PREFIX}/dataset-removal-options`, resource: readRoute('options', (q) =>

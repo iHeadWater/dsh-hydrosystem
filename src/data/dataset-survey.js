@@ -98,6 +98,7 @@ export async function runDatasetSurvey(action, input, deps, options = {}) {
     ...(variables ? { variables } : {}),
     ...(options.repair ? { repairBasins: options.repair } : {}),
     ...(options.auditWindows ? { auditWindows: options.auditWindows } : {}),
+    ...(options.calibration ? { calibration: options.calibration } : {}),
     ...(selection ? { basinId: selection.basinId, timeUnit: selection.timeUnit } : {}),
     ...(camelsCh ? { camelsCh } : {}),
   }, { operation: action, ...options.python })

@@ -14,8 +14,8 @@
 | `hydro_plot` | 绘制时序、降雨与径流、散点、箱线、经验分布、热图、流量历时曲线及地图。图种与依赖要求由工具参数提供。 |
 | `hydro_convert` | 换算流量、径流深和体积等水文量，跨量纲换算按需提供流域面积和步长。 |
 | `hydro_model` | 查看内置与已接入模型、参数范围、算法、目标函数和率定依赖。 |
-| `hydro_model_graph` | [解析模型](MODEL-ONBOARDING.md)、查询方程与参数依赖、导出和转换材料、生成待审阅日模型、核对径流。 |
-| `hydro_calibrate` | 用训练期数据估计参数，记录拟合指标、评估次数与参数，并保存率定产物。 |
+| `hydro_model_graph` | [解析模型](MODEL-ONBOARDING.md)、查询方程与参数依赖、导出和转换材料、生成并核对待接入模型、核对径流。 |
+| `hydro_calibrate` | 用训练期数据估计参数，记录拟合指标、评估次数与参数，并保存率定产物。支持先用 `check` 核查所选流域的时段覆盖，再 `run` 同步率定或 `submit` 后台批量率定；`status` / `cancel` 查询或取消任务。 |
 | `hydro_simulate` | 用显式参数或既有率定产物生成模拟结果。 |
 | `hydro_evaluate` | 用既有率定参数在验证期计算指标，验证期可从率定产物中读取。 |
 
@@ -49,4 +49,8 @@ hydro_calibrate { model: "gr4j", dataset: "camels_us", basinId: "01013500", trai
 hydro_evaluate { fromCalibration: "/absolute/path/to/calibration.json" }
 ```
 
-训练期用于拟合，验证期用于独立评估。部分内置模型支持多流域率定。接入的日尺度 Python 概念模型通过 `modelRef` 指定，使用 SCE-UA，每次率定一个流域。 [接入说明](MODEL-ONBOARDING.md)
+训练期用于拟合，验证期用于独立评估。内置模型支持多流域率定。接入的 Python 概念模型（支持 1H/1D/1M/1Y）通过 `modelRef` 指定，使用 SCE-UA，每次率定一个流域。 [接入说明](MODEL-ONBOARDING.md)
+
+- 开始率定前插件会先核查所选流域在本次预热、训练和验证日期下的覆盖：有流域输入不足时默认拒绝并说明原因；用户同意先排除它们时，可传 `excludeIneligible: true`，剩余流域仍用同一组日期。
+- 想先看结果，用 `action: "check"`；默认优先使用已保存的核查结果，传 `refresh: true` 重新读取。它会逐流域列出原因并给出可重查的候选日期（`periodSuggestions`）。加 `suggestSubset: true` 时，还会比较候选日期与实际复核结果，返回保留流域最多的日期建议（`dateSuggestion`）及需要移除的流域。
+- 多流域同步 `run` 最多 32 个流域；大批量用 `action: "submit"`，传 `basins`、`allBasins: true` 或 `basinFilter`，提交后用 `jobId` 配 `action: "status"` 分页查看进度与结果，或 `action: "cancel"` 停止剩余流域。多流域默认 `parallel: "auto"`，按 CPU 负载与空闲内存调整后续启动数量；传 `parallel: 1` 或 `"off"` 始终串行。

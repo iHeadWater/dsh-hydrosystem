@@ -24,6 +24,7 @@ import math
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -633,9 +634,23 @@ class ContractTest(DiagnoseTestBase):
         self.assertEqual(leftovers, [], 'diagnose 不得写任何产物文件')
 
     def test_script_top_level_imports_no_third_party(self):
-        """模块顶层不得 import hydroutils / numpy / pandas（3.9 + 零依赖可测的前提）。"""
-        self.assertNotIn('hydroutils', sys.modules)
-        self.assertNotIn('pandas', sys.modules)
+        """模块顶层不得 import hydroutils / numpy / pandas（3.9 + 零依赖可测的前提）。
+
+        新起解释器单独加载本模块再检查：直接断言 ``sys.modules`` 会随本进程里
+        先跑过哪些用例而变化（全量 discover 时其他用例会先导入第三方包），
+        既可能是假绿也可能是假红。
+        """
+        probe = (
+            'import importlib.util, sys\n'
+            'spec = importlib.util.spec_from_file_location("diagnose_probe", %r)\n'
+            'mod = importlib.util.module_from_spec(spec)\n'
+            'spec.loader.exec_module(mod)\n'
+            'leaked = [n for n in ("hydroutils", "pandas", "numpy") if n in sys.modules]\n'
+            'print(",".join(leaked))\n'
+        ) % SCRIPT_PATH
+        done = subprocess.run([sys.executable, '-c', probe], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(done.stdout.strip(), '', '顶层 import 引入了第三方包：%s' % done.stdout.strip())
 
     def test_both_sides_inline_ok(self):
         """内联数组是最快路径：不经文件 I/O。"""

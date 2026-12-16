@@ -12,7 +12,7 @@
 
 > 请用水文工作台工具读取当前工作区的 daily_streamflow.csv。时间列是 time，流量列是 streamflow，单位是 m³/s。检查缺测并画一张流量过程线，最后给我图片路径。
 
-## 接下来做什么
+## 想先做什么
 
 | 想做什么 | 从哪里开始 |
 | --- | --- |
@@ -30,6 +30,6 @@
 
 ## 使用条件
 
-支持 DSH `>=0.2.2-rc.1 <0.3.1-0`（含 0.2.2 与 0.3.x）、Node.js `>=22`。计算需要 Python 3.10 或更新版本，公式转换需要 Python 3.11 或更新版本，建议使用 Python 3.12。率定依赖可在「模型」页按提示准备。登记保留原始数据文件，分析结果默认写入 `$DSH_HOME/hydrosystem/` 下的产物库。
+支持 DSH `>=0.2.2-rc.1 <0.3.1-0`（已适配 0.2.2 与 0.3.0，0.3.1 起未验证）、Node.js `>=22`。计算需要 Python 3.10 或更新版本，公式转换需要 Python 3.11 或更新版本，建议使用 Python 3.12。率定依赖可在「模型」页按提示准备。登记保留原始数据文件，分析结果默认写入 `$DSH_HOME/hydrosystem/` 下的产物库。
 
 [自制数据集格式](docs/SELF-MADE-DATASET.md) · [插件架构](docs/ARCHITECTURE.md) · [版本说明](CHANGELOG.md) · [MIT 许可证](LICENSE) · [HydroSystem 转换组件许可](vendor/hydrosystem/LICENSE)

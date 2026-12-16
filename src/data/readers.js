@@ -105,6 +105,10 @@ export const READER_KIND = Object.freeze({
 /** 全部合法 kind（供 output schema 枚举与过滤参数复用）。 @type {readonly DatasetKind[]} */
 export const DATASET_KINDS = Object.freeze(['public', 'selfmade', 'station', 'event', 'forecast', 'other'])
 
+export function isFloodEventDataset(record) {
+  return record?.kind === 'event' || record?.reader === 'floodevent'
+}
+
 /** 全部合法 reader 别名（公开 + 自制），按字母序便于错误信息阅读。 */
 export const ALL_READERS = Object.freeze([...PUBLIC_READERS, ...SELFMADE_READERS].sort())
 

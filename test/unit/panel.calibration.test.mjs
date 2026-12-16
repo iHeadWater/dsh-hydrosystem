@@ -9,6 +9,7 @@
  * - 产物 id 非法要拒绝，不能把用户输入拼进路径。
  */
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
@@ -28,7 +29,7 @@ const config = {
 }
 
 /**
- * @param {{ready?: boolean, record?: any, invokePython?: Function, read?: Function}} [options]
+ * @param {{ready?: boolean, record?: any, invokePython?: Function, read?: Function, stateFiles?: Record<string, any>}} [options]
  */
 function makeService(options = {}) {
   /** @type {any[]} */
@@ -52,6 +53,11 @@ function makeService(options = {}) {
         lastCheck: null,
       }),
     )
+  }
+  if (options.stateFiles) {
+    for (const [file, value] of Object.entries(options.stateFiles)) {
+      registryFiles.set(file, typeof value === 'string' ? value : JSON.stringify(value))
+    }
   }
   const io = {
     now: () => 1_700_000_000_000,
@@ -107,6 +113,12 @@ function makeService(options = {}) {
     },
     invoke: options.invoke ?? (async (script, params) => {
       calls.push({ script, params })
+      if (params && params.op === 'dataset_usability' && params.calibration) {
+        const ids = Array.isArray(params.calibration.basins) ? params.calibration.basins : []
+        return { data: { status: 'checked', total: ids.length, counts: { ready: ids.length, review: 0, blocked: 0 },
+          variables: ['precipitation', 'potential_evapotranspiration', 'streamflow'],
+          results: ids.map((id) => ({ id, unit: params.calibration.timeUnit ?? '1D', status: 'ready' })) }, artifacts: [], warnings: [] }
+      }
       return { data: { ids: ['01013500', '06278300'], total: 2, idKind: 'basin' }, artifacts: [], warnings: [] }
     }),
     hydromodel,
@@ -223,6 +235,34 @@ test('TC-21-07b R27 calibrationPlan：给了 basin 就用该流域自己的覆�
   assert.equal(whole.basin, null)
 })
 
+test('TC-21-07c calibrationPlan：多流域取已复核窗口的交集作为共同默认时段，单流域仍用自己的窗口', async () => {
+  const auditKey = createHash('sha256')
+    .update(JSON.stringify(['camels_us', '/Users/x/Projects/data', 'camels_us', '2026-01-02T00:00:00Z']))
+    .digest('hex')
+  const variables = ['precipitation', 'potential_evapotranspiration', 'streamflow']
+  const confirmed = [
+    { id: '01013500', unit: '1D', window: ['1984-10-01', '2014-09-30'], at: '2026-12-15T00:00:00Z', variables },
+    { id: '06278300', unit: '1D', window: ['1990-10-01', '2012-09-30'], at: '2026-12-15T00:00:00Z', variables },
+    { id: '02202600', unit: '1D', window: ['1980-10-01', '2014-12-31'], at: '2026-12-15T00:00:00Z', variables },
+  ]
+  const { service } = makeService({ stateFiles: {
+    [join(config.stateRoot, 'dataset-audits', `${auditKey}-recheck_basin.json`)]: { _confirmed: confirmed },
+  } })
+  // 未选流域：取全部已复核窗口的交集（批量率定共用一组日期，所有已复核流域都要覆盖它）。
+  const whole = await service.calibrationPlan('camels_us', 'gr4j', undefined, undefined, undefined, undefined, undefined, '1D')
+  assert.equal(whole.timeRangeSource, 'audit')
+  assert.deepEqual(whole.timeRange, { start: '1990-10-01', end: '2012-09-30' })
+  assert.equal(whole.periods.ok, true)
+  // 多选：只算所选流域的交集。
+  const subset = await service.calibrationPlan('camels_us', 'gr4j', undefined, undefined, undefined, undefined, undefined, '1D', ['01013500', '02202600'])
+  assert.equal(subset.timeRangeSource, 'audit')
+  assert.deepEqual(subset.timeRange, { start: '1984-10-01', end: '2014-09-30' })
+  // 单流域：仍用它自己的最长已复核窗口，不是交集。
+  const single = await service.calibrationPlan('camels_us', 'gr4j', undefined, undefined, undefined, '01013500', undefined, '1D')
+  assert.equal(single.timeRangeSource, 'audit')
+  assert.deepEqual(single.timeRange, { start: '1984-10-01', end: '2014-09-30' })
+})
+
 test('TC-21-08 公开数据集没登记时间范围时，去读一个流域取真实首尾日期，而不是让用户自己填', async () => {
   // 公开数据集（camels_us 等）登记时不扫时间范围，登记表里就是 null。
   // 面板不能因此走不下去，也不能编一个默认年代——读一个流域出来看真实首尾。
@@ -332,6 +372,65 @@ test('TC-21-15 startCalibration：入口就拒掉「没选流域 / 参数范围�
     )
   }
   assert.deepEqual((await service.snapshot()).jobs, [], '被拒的请求不该留下任务记录')
+})
+
+test('TC-21-19 calibrationPreflight：逐流域核查给出排除名单；suggestSubset 能建议保留更多流域的日期', async () => {
+  let checks = 0
+  const { service } = makeService({
+    invoke: async (script, params) => {
+      if (params?.op === 'dataset_usability' && params.calibration) {
+        checks += 1
+        const phases = params.calibration.phases
+        const ready = (id) => ({
+          id, unit: '1D', status: 'ready',
+          phaseChecks: Object.entries(phases).map(([phase, window]) => ({ phase, window, status: 'ready', steps: 30, usableSteps: 30 })),
+        })
+        // 预热从 1999-01-01 开始时会踩到 B02 的缺测段；把预热起点推到 1999-07-01 之后才通过。
+        const results = phases.warmup[0] < '1999-07-01'
+          ? [
+            ready('B01'),
+            {
+              id: 'B02', unit: '1D', status: 'blocked',
+              phaseChecks: [
+                {
+                  phase: 'warmup', window: phases.warmup, status: 'insufficient', reason: 'coverage', steps: 365, usableSteps: 184,
+                  edges: [{ variable: 'potential_evapotranspiration', start: '1999-07-01', end: phases.warmup[1], missingStart: true, missingEnd: false }],
+                },
+                { phase: 'train', window: phases.train, status: 'ready', steps: 3652, usableSteps: 3652 },
+                { phase: 'validationWarmup', window: phases.validationWarmup, status: 'ready', steps: 365, usableSteps: 365 },
+                { phase: 'validation', window: phases.validation, status: 'ready', steps: 1095, usableSteps: 1095 },
+              ],
+            },
+          ]
+          : [ready('B01'), ready('B02')]
+        return {
+          data: { status: 'checked', total: results.length, variables: ['precipitation', 'potential_evapotranspiration', 'streamflow'], results },
+          artifacts: [], warnings: [],
+        }
+      }
+      return { data: { ids: ['B01', 'B02'], total: 2, idKind: 'basin' }, artifacts: [], warnings: [] }
+    },
+  })
+  const base = {
+    dataset: 'camels_us', model: 'gr4j', basins: ['B01', 'B02'],
+    trainPeriod: ['2000-01-01', '2009-12-31'], testPeriod: ['2010-01-01', '2012-12-31'],
+  }
+  const check = await service.calibrationPreflight(base)
+  assert.deepEqual(check.rows.map((row) => [row.id, row.status]), [['B01', 'ready'], ['B02', 'blocked']])
+  assert.deepEqual(check.excluded.map((row) => row.id), ['B02'])
+  assert.deepEqual(check.eligible, ['B01'])
+  assert.equal(check.timeUnit, '1D')
+  assert.deepEqual(check.trainPeriod, base.trainPeriod)
+  assert.deepEqual(check.testPeriod, base.testPeriod)
+
+  // suggestSubset：当前日期排除 B02，但把预热起点推后的候选日期重查后两家都通过。
+  const suggested = await service.calibrationPreflight({ ...base, suggestSubset: true })
+  assert.deepEqual(suggested.excluded.map((row) => row.id), ['B02'], 'excluded 仍报告当前日期下的不达标流域')
+  assert.ok(suggested.dateSuggestion, '应给出保留更多流域的日期建议')
+  assert.deepEqual(suggested.dateSuggestion.eligible, ['B01', 'B02'])
+  assert.equal(suggested.dateSuggestion.excluded.length, 0)
+  assert.deepEqual(suggested.dateSuggestion.trainPeriod, ['2000-06-30', '2009-12-31'])
+  assert.deepEqual(suggested.dateSuggestion.testPeriod, ['2010-01-01', '2012-12-31'])
 })
 
 test('TC-21-17 startEvaluate：面板请求 9 个指标（训练期有 9 个，验证期只给 3 个就变成 6 行「—」）', async () => {

@@ -141,6 +141,7 @@ test('TC-18-10 端点挂在前缀上：读是 resource、写是 handler', () => 
     '/hydrosystem/api/basins',
     '/hydrosystem/api/dataset-map',
     '/hydrosystem/api/dataset-audit',
+    '/hydrosystem/api/dataset-audit-coverage',
     '/hydrosystem/api/dataset-downloads',
     '/hydrosystem/api/dataset-removal-options',
     '/hydrosystem/api/calibration-plan',
@@ -160,6 +161,7 @@ test('TC-18-10 端点挂在前缀上：读是 resource、写是 handler', () => 
     '/hydrosystem/api/dataset-download',
     '/hydrosystem/api/dataset-reveal',
     '/hydrosystem/api/calibrate',
+    '/hydrosystem/api/calibration-preflight',
     '/hydrosystem/api/calibration-data',
     '/hydrosystem/api/calibrate-cancel',
     '/hydrosystem/api/evaluate',
@@ -537,6 +539,20 @@ test('TC-22-02 GET /basins 与 /calibration-plan 的 query 都进 service', asyn
 
   const plan = await (await callRead(h, '/calibration-plan', '?dataset=camels_us&model=gr4j')).json()
   assert.equal(plan.plan.model, 'gr4j')
+})
+
+test('TC-22-02b GET /calibration-plan 把多选流域列表传给 service（取共同已复核时段）', async () => {
+  const seen = []
+  const h = harness()
+  registerPanelRoutes({
+    ctx: h.ctx,
+    io,
+    service: fullService({ async calibrationPlan(...args) { seen.push(args); return { periods: { ok: true } } } }),
+  })
+  await callRead(h, '/calibration-plan', '?dataset=camels_us&model=gr4j&timeUnit=1D&basins=B01,B02')
+  assert.equal(seen.length, 1)
+  assert.equal(seen[0][7], '1D')
+  assert.deepEqual(seen[0][8], ['B01', 'B02'])
 })
 
 test('TC-22-03 GET /artifact：合法 id 返回详情，非法 id 的 INVALID_INPUT → 400', async () => {

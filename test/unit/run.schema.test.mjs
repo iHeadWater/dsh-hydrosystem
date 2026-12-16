@@ -278,3 +278,65 @@ test('TC-15-74 复用旧产物（没有档位账本）时 evaluationBudget/prese
   assert.deepEqual(validate(output, definition.output.schema), [])
   assert.equal(output.evaluationBudget, null)
 })
+
+test('TC-15-75 run 预检有排除流域时默认拒绝；excludeIneligible 时只率定通过流域', async () => {
+  const seen = []
+  const jobs = {
+    calibrationPreflight: async (args) => {
+      seen.push(args)
+      return {
+        rows: [{ id: 'B01', status: 'ready' }, { id: 'B02', status: 'blocked' }],
+        excluded: [{ id: 'B02', status: 'blocked' }],
+        eligible: ['B01'],
+        timeUnit: '1D', warmupLength: 365,
+        trainPeriod: ['1981-01-01', '2004-12-31'], testPeriod: ['2005-01-01', '2014-09-30'],
+      }
+    },
+  }
+  const base = { model: 'gr4j', dataset: 'demo', basins: ['B01', 'B02'], trainPeriod: ['1981-01-01', '2004-12-31'], testPeriod: ['2005-01-01', '2014-09-30'] }
+  const definition = createCalibrateToolDefinition(depsWith(CALIBRATE_DATA), jobs)
+  await assert.rejects(() => definition.execute(base), (error) => {
+    assert.equal(error.code, 'INVALID_INPUT')
+    assert.deepEqual(error.details.excluded.map((row) => row.id), ['B02'])
+    return true
+  })
+
+  const exempt = createCalibrateToolDefinition(
+    depsWith({ ...CALIBRATE_DATA, data: { ...CALIBRATE_DATA.data, basinId: 'B01' } }),
+    jobs,
+  )
+  const output = await exempt.execute({ ...base, excludeIneligible: true })
+  assert.deepEqual(validate(output, exempt.output.schema), [])
+  assert.equal(output.action, 'calibrate')
+  assert.equal(output.basinId, 'B01')
+  assert.equal(seen.at(-1).excludeIneligible, true)
+})
+
+test('TC-15-76 check 返回分页、排除数和日期建议', async () => {
+  const jobs = {
+    calibrationPreflight: async () => ({
+      rows: [{ id: 'B01', status: 'ready' }, { id: 'B02', status: 'review' }, { id: 'B03', status: 'blocked' }],
+      excluded: [{ id: 'B03', status: 'blocked' }],
+      eligible: ['B01', 'B02'],
+      timeUnit: '1D', warmupLength: 365,
+      trainPeriod: ['1981-01-01', '2004-12-31'], testPeriod: ['2005-01-01', '2014-09-30'],
+      periodSuggestions: [],
+      dateSuggestion: {
+        trainPeriod: ['1981-01-01', '2004-12-31'], testPeriod: ['2005-01-01', '2014-09-30'],
+        eligible: ['B01', 'B02'], excluded: [{ id: 'B03', status: 'blocked' }],
+      },
+    }),
+  }
+  const definition = createCalibrateToolDefinition(depsWith(CALIBRATE_DATA), jobs)
+  const output = await definition.execute({ action: 'check', dataset: 'demo', basins: ['B01', 'B02', 'B03'], limit: 2, suggestSubset: true })
+  assert.deepEqual(validate(output, definition.output.schema), [])
+  assert.equal(output.preflight.total, 3)
+  assert.equal(output.preflight.excluded, 1)
+  assert.equal(output.preflight.eligible, 2)
+  assert.equal(output.preflight.nextOffset, 2)
+  assert.deepEqual(output.preflight.basins.map((row) => row.id), ['B03', 'B01'])
+  assert.deepEqual(output.preflight.dateSuggestion, {
+    trainPeriod: ['1981-01-01', '2004-12-31'], testPeriod: ['2005-01-01', '2014-09-30'],
+    retained: 2, removeBasins: ['B03'],
+  })
+})

@@ -55,6 +55,7 @@ function loadClient(options = {}) {
     localStorage,
     console: { warn: (...args) => warnings.push(args.join(' ')), log() {}, error() {} },
     TextDecoder,
+    AbortController,
     AbortSignal,
     setTimeout,
     clearTimeout,
@@ -1265,7 +1266,7 @@ test('率定配置显示四个日期控件，接入模型的参数范围经过�
   const fields = render();
   assert.deepEqual(fields.filter((node) => node.props.type === 'date').map((node) => node.props.value),
     ['2000-01-01', '2001-01-01', '2001-01-02', '2001-04-02']);
-  const advanced = fields.find((node) => node.type === 'button' && textOf(node).trim() === '高级选项');
+  const advanced = fields.find((node) => node.type === 'button' && textOf(node).trim().startsWith('高级选项'));
   assert.equal(advanced.props['aria-expanded'], false);
   advanced.props.onClick();
   const lower = () => render().find((node) => node.props['aria-label'] === '下限 · scale');
@@ -1550,7 +1551,11 @@ test('流域质量页翻页保留当前详情，并把有效复核并入对应�
   assert.match(textOf(nodes.find(node => node.props?.className === 'hyd-quality-row is-verified')), /B00.*完整覆盖.*复核已通过/);
   assert.equal(nodes.find(node => node.props?.className === 'hyd-quality-stat bad').props.disabled, true);
   const basin = () => render().find(node => node.props?.className === 'hyd-quality-basin');
-  assert.match(textOf(basin()), /B00.*完整覆盖.*复核已通过/);
+  const periodRow = () => {
+    const row = collect(basin()).find(node => node.type?.name === 'PeriodRangeRow');
+    return row ? textOf(row.type(row.props)) : '';
+  };
+  assert.match(textOf(basin()) + ' ' + periodRow(), /B00.*完整覆盖.*复核已通过/);
   assert.doesNotMatch(textOf(basin()), /用此时段配置率定/);
   const list = nodes.find(node => node.props?.className === 'hyd-quality-list');
   const next = collect(list).find(node => node.type === 'button' && node.props?.['aria-label'] === api.t('dataNext'));
@@ -1580,13 +1585,206 @@ test('批量修复的逐流域进度和停止按钮跟在批量操作区内', ()
   assert.equal(nodes.filter(node => node.type === 'progress').length, 1);
 });
 
-test('流域详情显示修复后遗留的长缺口和可复查时段', () => {
+test('流域时间轴保留缺测后再次有效的区间，并标注区间起止', () => {
   let index = 0;
-  const window = ['1980-01-01', '2014-12-31'];
   const { module } = loadClient({ useState(initial) {
     return [index++ === 0 ? {
       usability: { status: 'done', result: { status: 'checked', results: [
-        { id: '01121000', unit: '1D', status: 'review', window, continuousUsableRange: ['1980-10-01', '2010-09-30'] },
+        { id: 'B01', unit: '1D', status: 'review', window: ['2000-01-01', '2000-01-10'],
+          steps: 10, usableSteps: 8, continuousUsableRange: ['2000-01-01', '2000-01-05'],
+          coverageRuns: [[0, 5, 0], [5, 7, 1], [7, 10, 0]] },
+      ] } },
+    } : initial, () => {}];
+  } });
+  const api = module.__test;
+  const detail = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'demo' } }));
+  const component = detail.find(node => node.type?.name === 'BasinCoverageTimeline');
+  const segments = collect(component.type(component.props)).filter(node => node.props?.className?.startsWith('hyd-quality-track-segment'));
+  assert.equal(segments.length, 3);
+  assert.match(segments[1].props['aria-label'], /缺测.*2000-01-06.*2000-01-07/);
+  assert.match(segments[2].props['aria-label'], /有效.*2000-01-08.*2000-01-10/);
+  assert.equal(segments[1].props.title, undefined, '区间提示改由自定义浮层显示，不再用原生 title');
+  const css = module.__test.css();
+  assert.match(css, /\.hyd-quality-track-segment\.state-0[^{]*\{background:var\(--hyd-brand\)/);
+  assert.match(css, /\.hyd-quality-track-segment\.state-1[^{]*\{background:var\(--hyd-bad\)/);
+});
+
+test('悬停或拖动时间轴可查看该时段的标签与起止日期', () => {
+  let auditIndex = 0;
+  let inTimeline = false;
+  let timelineCalls = 0;
+  let tipValue = null;
+  const { module } = loadClient({ useState(initial) {
+    if (inTimeline) {
+      const slot = timelineCalls++;
+      if (slot < 2) return [initial, () => {}];
+      return [tipValue, value => { tipValue = value; }];
+    }
+    return [auditIndex++ === 0 ? {
+      usability: { status: 'done', result: { status: 'checked', results: [
+        { id: 'B01', unit: '1D', status: 'review', window: ['2000-01-01', '2000-01-10'],
+          steps: 10, usableSteps: 8, continuousUsableRange: ['2000-01-01', '2000-01-05'],
+          coverageRuns: [[0, 5, 0], [5, 7, 1], [7, 10, 0]] },
+      ] } },
+    } : initial, () => {}];
+  } });
+  const api = module.__test;
+  const detail = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'demo' } }));
+  const component = detail.find(node => node.type?.name === 'BasinCoverageTimeline');
+  const renderTimeline = () => {
+    inTimeline = true;
+    timelineCalls = 0;
+    const tree = component.type(component.props);
+    inTimeline = false;
+    return collect(tree);
+  };
+  const track = renderTimeline().find(node => node.props?.className === 'hyd-quality-track');
+  const at = x => ({ currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 1000 }) }, clientX: x, buttons: 1 });
+  // 第 6 天落在缺测段 [5,7)：显示缺测标签与 2000-01-06 ~ 2000-01-07。
+  track.props.onPointerMove(at(600));
+  const missing = renderTimeline().find(node => node.props?.className === 'hyd-quality-tooltip');
+  assert.ok(missing, '指针移到缺测段时应出现时段信息');
+  assert.match(textOf(missing), /缺测.*2000-01-06.*2000-01-07.*2 天/);
+  assert.equal(missing.props.style.left, '600px');
+  // 第 8 天落在有效段 [7,10)：显示有效标签与 2000-01-08 ~ 2000-01-10。
+  track.props.onPointerMove(at(850));
+  const valid = renderTimeline().find(node => node.props?.className === 'hyd-quality-tooltip');
+  assert.match(textOf(valid), /有效.*2000-01-08.*2000-01-10.*3 天/);
+  // 靠近右边缘时浮层位置被夹在轨道范围内，不会溢出面板。
+  track.props.onPointerDown({ ...at(995), pointerId: 3, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 1000 }), setPointerCapture() {} } });
+  const edge = renderTimeline().find(node => node.props?.className === 'hyd-quality-tooltip');
+  assert.equal(edge.props.style.left, '896px');
+  // 指针移出后浮层消失。
+  track.props.onPointerLeave({ buttons: 0 });
+  assert.equal(renderTimeline().some(node => node.props?.className === 'hyd-quality-tooltip'), false);
+});
+
+test('很短的时段也能被悬停命中：指针靠近时整段上浮并显示提示', () => {
+  let auditIndex = 0;
+  let inTimeline = false;
+  let timelineCalls = 0;
+  let tipValue = null;
+  const { module } = loadClient({ useState(initial) {
+    if (inTimeline) {
+      const slot = timelineCalls++;
+      if (slot < 2) return [initial, () => {}];
+      return [tipValue, value => { tipValue = value; }];
+    }
+    return [auditIndex++ === 0 ? {
+      usability: { status: 'done', result: { status: 'checked', results: [
+        { id: 'B01', unit: '1D', status: 'review', window: ['2000-01-01', '2000-01-10'],
+          steps: 10, usableSteps: 9, continuousUsableRange: ['2000-01-01', '2000-01-04'],
+          coverageRuns: [[0, 3, 0], [3, 4, 1], [4, 10, 0]] },
+      ] } },
+    } : initial, () => {}];
+  } });
+  const api = module.__test;
+  const detail = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'demo' } }));
+  const component = detail.find(node => node.type?.name === 'BasinCoverageTimeline');
+  const renderTimeline = () => {
+    inTimeline = true;
+    timelineCalls = 0;
+    const tree = component.type(component.props);
+    inTimeline = false;
+    return collect(tree);
+  };
+  const track = () => renderTimeline().find(node => node.props?.className === 'hyd-quality-track');
+  // 轨道只有 20px 宽：缺测段（1 天）仅 2px，指针几乎不可能正好压在它上面。
+  const point = x => ({ currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 20 }) }, clientX: x, buttons: 1 });
+  const activeSegments = nodes => nodes.filter(node => node.props?.className?.startsWith('hyd-quality-track-segment') && node.props.className.includes('is-active'));
+  // 指针落在相邻有效段里、距缺测段 0.5px：仍吸附到缺测段并让它整段上浮。
+  track().props.onPointerMove(point(8.5));
+  const hovered = renderTimeline();
+  assert.match(textOf(hovered.find(node => node.props?.className === 'hyd-quality-tooltip')), /缺测.*2000-01-04.*2000-01-04.*1 天/);
+  const activeMissing = activeSegments(hovered);
+  assert.equal(activeMissing.length, 1);
+  assert.match(activeMissing[0].props.className, /state-1/);
+  assert.match(api.css(), /\.hyd-quality-track-segment\.is-active\{[^}]*transform:translateY\(-5px\)/);
+  assert.match(api.css(), /\.hyd-quality-track::before\{content:"";position:absolute;inset:-6px 0;\}/);
+  // 移到长段中间时，上浮和提示都切回有效段；短段不再占用。
+  track().props.onPointerMove(point(17));
+  const moved = renderTimeline();
+  assert.match(textOf(moved.find(node => node.props?.className === 'hyd-quality-tooltip')), /有效.*2000-01-05.*2000-01-10.*6 天/);
+  const activeValid = activeSegments(moved);
+  assert.equal(activeValid.length, 1);
+  assert.match(activeValid[0].props.className, /state-0/);
+});
+
+test('最长连续有效时段单行显示、不出现可见滑块，仍可用指针拖动查看', () => {
+  let index = 0;
+  const { module } = loadClient({ useState(initial) {
+    return [index++ === 0 ? {
+      usability: { status: 'done', result: { status: 'checked', results: [
+        { id: 'B01', unit: '1D', status: 'review', window: ['2000-01-01', '2000-01-10'],
+          steps: 10, usableSteps: 8, continuousUsableRange: ['2000-01-01', '2000-01-05'] },
+      ] } },
+    } : initial, () => {}];
+  } });
+  const api = module.__test;
+  const css = api.css();
+  assert.match(css, /\.hyd-quality-period\{[^}]*justify-content:space-between/);
+  assert.match(css, /\.hyd-quality-period\{[^}]*scrollbar-width:none/);
+  assert.match(css, /\.hyd-quality-period::-webkit-scrollbar\{display:none/);
+  const nodes = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'demo' } }));
+  const component = nodes.find(node => node.type?.name === 'PeriodRangeRow');
+  assert.ok(component, '时长行必须由 PeriodRangeRow 渲染');
+  const row = component.type(component.props);
+  assert.match(textOf(row), /最长连续有效时段.*2000-01-01.*2000-01-05/);
+  let captured = null;
+  const element = { scrollWidth: 600, clientWidth: 400, scrollLeft: 0,
+    setPointerCapture(id) { captured = id; } };
+  row.props.onPointerDown({ currentTarget: element, clientX: 200, pointerId: 7 });
+  assert.equal(captured, 7);
+  row.props.onPointerMove({ currentTarget: element, clientX: 150, buttons: 1 });
+  assert.equal(element.scrollLeft, 50, '向左拖动 50px 应把内容向右滚 50px');
+  row.props.onPointerUp({ currentTarget: element });
+  row.props.onPointerMove({ currentTarget: element, clientX: 100, buttons: 1 });
+  assert.equal(element.scrollLeft, 50, '松开后不应继续跟随指针滚动');
+  // 内容放得下时不需要进入拖动状态。
+  const narrow = { scrollWidth: 320, clientWidth: 400, scrollLeft: 0, setPointerCapture() { assert.fail('不应捕获指针'); } };
+  row.props.onPointerDown({ currentTarget: narrow, clientX: 100, pointerId: 8 });
+  row.props.onPointerMove({ currentTarget: narrow, clientX: 50, buttons: 1 });
+  assert.equal(narrow.scrollLeft, 0);
+});
+
+test('旧报告的完整时间轴在选中流域时自动读取', async () => {
+  let index = 0;
+  let renderTimeline = false;
+  const requests = [];
+  const { module } = loadClient({
+    useState(initial) {
+      return [index++ === 0 ? { usability: { status: 'done', result: { status: 'checked', results: [
+        { id: 'B01', unit: '1D', status: 'review', window: ['2000-01-01', '2000-01-10'], steps: 10, usableSteps: 8 },
+      ] } } } : initial, () => {}];
+    },
+    useEffect(effect) {
+      if (renderTimeline) effect();
+    },
+    fetch: async (url) => {
+      requests.push(url);
+      return { ok: true, status: 200, json: async () => ({ ok: true, coverage: {} }) };
+    },
+  });
+  const api = module.__test;
+  const detail = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'demo' } }));
+  const component = detail.find(node => node.type?.name === 'BasinCoverageTimeline');
+  renderTimeline = true;
+  const timeline = component.type(component.props);
+  assert.deepEqual(requests, ['/hydrosystem/api/dataset-audit-coverage?dataset=demo&basinId=B01&timeUnit=1D']);
+  assert.match(textOf(timeline), /正在读取时间轴/);
+  assert.equal(collect(timeline).some(node => node.type === 'button'), false);
+});
+
+test('流域详情显示修复后遗留的长缺口，并给出使用最长连续有效时段率定的选择', () => {
+  let index = 0;
+  const requests = [];
+  const window = ['1980-01-01', '2014-12-31'];
+  const continuous = ['1980-10-01', '2010-09-30'];
+  const { module } = loadClient({
+    useState(initial) {
+    return [index++ === 0 ? {
+      usability: { status: 'done', result: { status: 'checked', results: [
+        { id: '01121000', unit: '1D', status: 'review', window, continuousUsableRange: continuous, continuousUsableSteps: 10957 },
       ] } },
       repair: { status: 'done', result: { total: 1, filled: 0, repaired: 0, complete: 0, unchanged: 1, outcomes: [
         { id: '01121000', unit: '1D', window, filled: 0, remaining: 823, gaps: [
@@ -1594,12 +1792,26 @@ test('流域详情显示修复后遗留的长缺口和可复查时段', () => {
         ] },
       ] } },
     } : initial, () => {}];
+  },
+  fetch: async (url, options) => {
+    requests.push({ url, payload: JSON.parse(options.body) });
+    return { ok: true, status: 200, json: async () => ({ ok: true, audit: { status: 'running' } }) };
   } });
   const api = module.__test;
   const nodes = collect(api.DatasetAudit({ t: api.t, dataset: { id: 'camels_us' } }));
   const basin = nodes.find(node => node.props?.className === 'hyd-quality-basin');
   assert.match(textOf(basin), /仍有 823 个缺测或无效值.*超过 3 步.*2010-10-01.*2010-12-31.*92 步/);
-  assert.match(textOf(basin), /按上方连续有效时段复查/);
+  const choice = collect(basin).find(node => node.props?.className === 'hyd-audit-notice hyd-quality-longest');
+  assert.ok(choice, '修复后仍有缺测时，必须给出「选择最长连续有效时段」的建议');
+  assert.match(textOf(choice), /修复后仍有缺测.*1980-10-01.*2010-09-30.*选择最长连续有效时段/);
+  assert.doesNotMatch(textOf(basin), /按上方连续有效时段复查/, '有可选时段时不再只给一句文字建议');
+  const button = collect(choice).find(node => node.type === 'button');
+  assert.equal(button.props.disabled, false);
+  button.props.onClick();
+  assert.deepEqual(requests, [{ url: '/hydrosystem/api/dataset-audit-start', payload: {
+    dataset: 'camels_us', kind: 'recheck_basin', basinId: '01121000', timeUnit: '1D', timeRange: continuous,
+    variables: ['precipitation', 'potential_evapotranspiration', 'streamflow'],
+  } }]);
 });
 
 test('核查设置使用数据页的变量数组，默认三项，提交实际变量名', () => {
@@ -1684,6 +1896,57 @@ test('率定向导显示所选步长的核查缺项并带原配置进入数据�
   assert.equal(review[0].basinId, 'B01');
   assert.equal(review[0].draft.trainPeriod, train);
   assert.equal(review[0].draft.warmup, '30');
+});
+
+test('率定向导多选流域时把所选流域传给计划请求，共同时段内的已复核流域显示已核对本时段', async () => {
+  let index = 0;
+  let runEffects = true;
+  const states = [];
+  const urls = [];
+  const { module } = loadClient({
+    useEffect(fn) { if (runEffects) fn(); },
+    useState(initial) {
+      const slot = index++;
+      if (!(slot in states)) states[slot] = typeof initial === 'function' ? initial() : initial;
+      return [states[slot], (next) => { states[slot] = typeof next === 'function' ? next(states[slot]) : next; }];
+    },
+    fetch: async (url) => {
+      urls.push(url);
+      if (url.includes('/calibration-plan')) {
+        return { ok: true, json: async () => ({ ok: true, plan: {
+          dataset: 'demo', timeRange: { start: '1990-10-01', end: '2009-09-30' },
+          periods: { ok: true, trainPeriod: ['1991-10-01', '2004-05-06'], testPeriod: ['2004-05-07', '2009-09-30'], warmupDays: 365 },
+          auditWindows: [],
+        } }) };
+      }
+      if (url.includes('/calibration-data')) {
+        return { ok: true, json: async () => ({ ok: true, data: { range: ['1990-10-01', '2009-09-30'], checking: false, rows: [
+          { id: 'B01', status: 'ready', window: ['1984-10-01', '2014-09-30'] },
+          { id: 'B02', status: 'ready', window: ['1990-10-01', '2012-09-30'] },
+        ] } }) };
+      }
+      return { ok: true, json: async () => ({ ok: true }) };
+    },
+  });
+  const api = module.__test;
+  const render = () => {
+    index = 0;
+    return collect(api.CalibrationWizard({
+      t: api.t, model: { id: 'xaj', timeUnits: ['1D'] },
+      datasets: [{ id: 'demo', ready: true, timeUnits: ['1D'] }], basins: ['B01', 'B02', 'B03'],
+      focus: { dataset: 'demo', timeUnit: '1D', draft: { basins: ['B01', 'B02'],
+        trainPeriod: ['1991-10-01', '2004-05-06'], testPeriod: ['2004-05-07', '2009-09-30'], warmup: '365' } },
+    }));
+  };
+  render();
+  runEffects = false;
+  await new Promise((resolve) => setImmediate(resolve));
+  const nodes = render();
+  const planUrl = urls.find((url) => url.includes('/calibration-plan'));
+  assert.ok(planUrl && planUrl.includes('basins=B01%2CB02'), '多选时计划请求要带所选流域，让服务端取共同已复核时段');
+  assert.equal(nodes.filter((node) => node.type === 'span' && textOf(node).trim() === '已核对本时段').length, 2);
+  assert.ok(!nodes.some((node) => node.type === 'span' && textOf(node).trim() === '建议复核'));
+  assert.ok(!nodes.some((node) => node.type === 'button' && textOf(node).trim() === '去数据页复查'));
 });
 
 test('删除弹窗对外部目录只提供移除登记', async () => {
@@ -2510,6 +2773,50 @@ test('模型解析页在英文模式下使用英文界面文案（U4 硬编码�
   assert.ok(collect(result).some((node) => node.type === 'button' && textOf(node).trim() === 'Refresh'), '刷新按钮应为英文');
   assert.doesNotMatch(text, /模型解析|方程待补全|还没有完整的模型方程|为什么需要补全？|查看解析记录|源码入口与依赖|交给 DSH Agent 解析/,
     '这些界面文案不应再残留中文（后端诊断原文除外）');
+});
+
+test('模型页不再显示「开发中」提示', () => {
+  const states = [];
+  let position = 0;
+  const { module } = loadClient({
+    useState(initial) {
+      const index = position++;
+      if (!(index in states)) states[index] = typeof initial === 'function' ? initial() : initial;
+      return [states[index], (value) => { states[index] = typeof value === 'function' ? value(states[index]) : value; }];
+    },
+    async fetch() { return { ok: true, json: async () => ({ ok: true, graph: { status: 'partial' } }) }; },
+  });
+  const app = module.__test;
+  for (const dict of [app.strings.zh, app.strings.en]) {
+    assert.equal('modelDev' in dict, false);
+    assert.equal('modelDevHint' in dict, false);
+  }
+  const catalog = { models: [{ id: 'gr5j', nParams: 5 }], externalModels: [] };
+  function renderTab() {
+    position = 0;
+    return app.CalibrationTab({ t: app.t, catalog });
+  }
+  // 模型列表页头。
+  const tab = renderTab();
+  assert.doesNotMatch(textOf(tab), /开发中|In development/);
+  // 接入模型面板的标题与提示。
+  const button = collect(tab).find((node) => node.type === 'button' && textOf(node).trim() === '＋ 接入模型');
+  assert.ok(button);
+  button.props.onClick();
+  const pane = collect(renderTab()).find((node) => node.props.className?.includes('is-onboarding'));
+  assert.ok(pane, '点击后应打开接入模型面板');
+  const wizard = collect(pane).find((node) => node.type === app.ModelOnboarding);
+  assert.ok(wizard, '接入模型面板应挂载 ModelOnboarding');
+  assert.doesNotMatch(textOf(app.ModelOnboarding(wizard.props)), /开发中|In development/);
+  // 模型解析区标题（GR5J 挂载 ModelGraph；单独实例避免状态槽位串用）。
+  const { module: graphModule } = loadClient({
+    async fetch() { return { ok: true, json: async () => ({ ok: true, graph: { status: 'partial' } }) }; },
+  });
+  const graphApp = graphModule.__test;
+  const graphTab = graphApp.CalibrationTab({ t: graphApp.t, catalog: { models: [{ id: 'gr5j', nParams: 5 }], externalModels: [] } });
+  const graph = collect(graphTab).find((node) => node.type?.name === 'ModelGraph');
+  assert.ok(graph, 'GR5J 应挂载模型解析组件');
+  assert.doesNotMatch(textOf(graph.type(graph.props)), /开发中|In development/);
 });
 
 test('TC-17-30e 数据页：来源列（下载/登记）、编号前缀与四属性放大', () => {

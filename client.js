@@ -131,6 +131,15 @@
       dataQualityLimited: "缺少变量",
       dataQualityUnknown: "连续性未确认",
       dataQualityLongest: "最长连续有效时段",
+      dataQualityTimeline: "完整核查时段的覆盖情况",
+      dataQualityTimelineValid: "有效",
+      dataQualityTimelineMissing: "缺测",
+      dataQualityTimelineInvalid: "无效值",
+      dataQualityTimelineBoth: "缺测与无效",
+      dataQualityTimelineMixed: "混合时段",
+      dataQualityTimelineDays: "{n} 天",
+      dataQualityLoadingTimeline: "正在读取时间轴…",
+      dataQualityTimelineBlocked: "时间轴或变量有缺项，暂时无法绘制完整覆盖图。",
       dataQualityDetail: "流域明细",
       dataQualitySettings: "核查设置",
       dataRepairOne: "修复内部缺测与异常",
@@ -145,6 +154,9 @@
       dataRepairBoundary: "{variable}有 {steps} 步首尾缺测或无效值，最长一段 {period}（{longest} 步）。",
       dataRepairLongGap: "{variable}有 {steps} 步落在超过 3 步的内部缺口，最长一段 {period}（{longest} 步）。",
       dataRepairBasinAdvice: "使用原始数据率定时，可先按上方连续有效时段复查。",
+      dataLongestChoiceTitle: "修复后仍有缺测",
+      dataLongestChoiceNote: "可把最长连续有效时段 {period} 作为后续率定区间；选择后该流域按「完整覆盖」计入。",
+      dataLongestChoiceUse: "选择最长连续有效时段",
       dataRepairOpen: "打开修复产物",
       dataRepairRunning: "正在修复内部缺口…",
       dataRepairProgress: "已处理 {done}/{total} 个流域",
@@ -153,11 +165,10 @@
       dataAdjustRunning: "正在复查调整后的时段…",
       dataAdjustDone: "已复查 {total} 个流域，{confirmed} 个流域的可用时段已保存。",
       dataAuditConfirmedRange: "复核已通过",
-      dataAuditConfirmedHelp: "绿色状态对应下方已复核时段。",
+      dataAuditConfirmedHelp: "后续率定只使用上方已复核时段；该流域按「完整覆盖」计入。",
       dataAuditPickVariables: "核查变量",
       dataAuditNoVariables: "请至少选择一个变量。",
       wizardConfirmedPeriods: "已复核时段",
-      wizardConfirmedAuto: "自动选择时段",
       dataQualityClearFilters: "清除筛选",
       dataQualityNoMatch: "当前筛选条件下没有流域",
       dataQualityFilterStatus: "按质量状态筛选",
@@ -184,8 +195,6 @@
       dataCalibrationModelNext: '已带入流域 {basin} 的核查时段。选择兼容模型后开始配置。',
       dataCalibrationStepMismatch: '这个模型不支持已核查的 {unit} 步长。',
       dataCalibrationReturn: '返回率定配置',
-      wizardDataPeriod: '核查覆盖预热、训练和验证所用日期。',
-      wizardDataChecking: '正在匹配本次时段的核查结果…',
       wizardDataUnavailable: '暂时无法读取核查结果。',
       wizardDataNoStep: '当前登记未提供步长。输入可由模型运行时读取。',
       wizardDataStepMismatch: '这个数据集与当前模型没有共同的时间步长。',
@@ -581,6 +590,15 @@
       dataQualityLimited: "Missing variables",
       dataQualityUnknown: "Continuity unconfirmed",
       dataQualityLongest: "Longest continuous period",
+      dataQualityTimeline: "Coverage across the checked period",
+      dataQualityTimelineValid: "Valid",
+      dataQualityTimelineMissing: "Missing",
+      dataQualityTimelineInvalid: "Invalid value",
+      dataQualityTimelineBoth: "Missing and invalid",
+      dataQualityTimelineMixed: "Mixed interval",
+      dataQualityTimelineDays: "{n} days",
+      dataQualityLoadingTimeline: "Loading timeline…",
+      dataQualityTimelineBlocked: "A time-axis issue or missing variable prevents drawing coverage.",
       dataQualityDetail: "Basin details",
       dataQualitySettings: "Check settings",
       dataRepairOne: "Repair internal gaps",
@@ -595,6 +613,9 @@
       dataRepairBoundary: "{variable} has {steps} missing or invalid boundary steps. Longest: {period} ({longest} steps).",
       dataRepairLongGap: "{variable} has {steps} steps in internal gaps longer than 3 steps. Longest: {period} ({longest} steps).",
       dataRepairBasinAdvice: "Recheck the continuous period above before calibrating with the original data.",
+      dataLongestChoiceTitle: "Gaps remain after repair",
+      dataLongestChoiceNote: "Use the longest continuous valid period {period} for calibration; once selected, this basin counts as full coverage.",
+      dataLongestChoiceUse: "Use the longest continuous period",
       dataRepairOpen: "Open repair artifacts",
       dataRepairRunning: "Repairing internal gaps…",
       dataRepairProgress: "{done}/{total} basins processed",
@@ -603,11 +624,10 @@
       dataAdjustRunning: "Rechecking adjusted periods…",
       dataAdjustDone: "Rechecked {total} basins and saved verified periods for {confirmed}.",
       dataAuditConfirmedRange: "Recheck passed",
-      dataAuditConfirmedHelp: "The green status applies to the verified dates below.",
+      dataAuditConfirmedHelp: "Calibration will use only the reviewed period above; this basin counts as full coverage.",
       dataAuditPickVariables: "Variables to check",
       dataAuditNoVariables: "Select at least one variable.",
       wizardConfirmedPeriods: "Verified periods",
-      wizardConfirmedAuto: "Select a period automatically",
       dataQualityClearFilters: "Clear filters",
       dataQualityNoMatch: "No basins match these filters",
       dataQualityFilterStatus: "Filter by quality status",
@@ -634,8 +654,6 @@
       dataCalibrationModelNext: 'Checked dates for basin {basin} are selected. Choose a compatible model to continue.',
       dataCalibrationStepMismatch: 'This model does not support the checked {unit} step.',
       dataCalibrationReturn: 'Back to calibration setup',
-      wizardDataPeriod: 'Checks cover the dates needed for warm-up, training, and validation.',
-      wizardDataChecking: 'Matching checks to the selected dates…',
       wizardDataUnavailable: 'Check results are temporarily unavailable.',
       wizardDataNoStep: 'No time step is registered. The model can still try reading the input.',
       wizardDataStepMismatch: 'The dataset and model have no time step in common.',
@@ -932,8 +950,6 @@
     modelListTitle: '模型列表',
     modelImported: '已接入',
     modelImport: '接入模型',
-    modelDev: '开发中',
-    modelDevHint: '模型解析与接入模型正在开发中，行为与结果可能变化。',
     modelImportFiles: '选择模型文件',
     modelImportDrop: '拖入模型文件',
     modelImportFormat: '带 HYDROSYSTEM_MODEL 声明的 .py，或同时选择 model.py 和 model.yaml。也可导入含 Python 与 YAML 代码块的 .md / .txt。共 ≤ 2 MiB。',
@@ -972,13 +988,53 @@
     wizardBackModel: '返回模型',
     wizardDataSection: '数据与流域',
     wizardPeriods: '训练与验证时段',
-    wizardSettings: '率定设置',
+    wizardSettings: '率定算法与参数配置',
     wizardRunSummary: '本次任务',
     wizardDateStart: '开始日期',
     wizardDateEnd: '结束日期',
-    wizardCoverage: '数据覆盖 {start} 至 {end}',
+    wizardSharedPeriods: '所选流域共用下方日期。设置后可核查它们是否满足本次率定。',
+    wizardAttentionBasins: '{n} 个所选流域有数据提示',
+    wizardCalibrationInputs: '率定需要所选流域在本次时段内具备降水、潜在蒸散和实测径流。',
+    wizardEventCalibrationPending: '场次洪水率定暂未支持，正在开发。',
+    wizardNoContinuousPeriod: '暂无核查记录',
+    wizardContinuousPeriodUnknown: '未确定',
+    wizardContinuousLoading: '正在读取核查记录…',
+    wizardContinuousReadError: '核查记录读取失败',
+    wizardCheckSelected: '核查所选流域',
+    wizardRecheckSelected: '重新核查所选流域',
+    wizardCheckNeedsBasins: '请先在上方选择流域。',
+    wizardCheckingSelected: '正在读取所选流域数据…',
+    wizardCheckedSelected: '已核查 {done}/{total} 个所选流域',
+    wizardCheckPendingSelected: '所选流域尚未核查本次日期',
+    wizardCheckedReady: '{n} 个通过',
+    wizardCheckedReview: '{n} 个建议复核',
+    wizardRepairArtifactOnly: '已有修复产物 · 本次率定读取源数据',
+    wizardSelectionIssues: '{n} 个流域覆盖不足或无法读取',
+    wizardRemoveIneligible: '移除这 {n} 个流域',
+    wizardAdjustDates: '自动调整日期',
+    wizardAdjustDatesWorking: '正在寻找并核查适用日期…',
+    wizardAdjustDatesDone: '已调整日期并重新核查所选流域。',
+    wizardAdjustDatesUnavailable: '未找到能通过全部所选流域核查的时段。请手动调整日期或移除覆盖不足的流域。',
+    wizardAdjustSubsetTitle: '建议保留 {kept}/{total} 个流域',
+    wizardAdjustSubsetRemoved: '需从本次任务移除的流域',
+    wizardAdjustSubsetConfirm: '确认使用建议并移除流域',
+    wizardAdjustSubsetDone: '已应用建议日期，保留 {kept} 个流域。',
+    wizardPhase_warmup: '训练前预热',
+    wizardPhase_train: '训练期',
+    wizardPhase_validationWarmup: '验证前预热',
+    wizardPhase_validation: '验证期',
+    wizardCoverageGap: '{variable} 在时段{side}缺测或无有效值',
+    wizardCoverageFirst: '起点',
+    wizardCoverageLast: '末尾',
+    wizardCoverageBoth: '两端',
+    wizardCoverageEmpty: '没有足够的共同有效记录',
+    wizardCoverageTooFew: '共同有效记录只有 {actual} 步，至少需要 {required} 步',
+    wizardCoverageMissing: '缺少率定变量',
+    wizardCoverageRead: '无法读取时序',
+    wizardCoverageUnitMissing: '数据集中找不到该流域和步长的组合',
+    wizardCoverageGrid: '无法生成有效的时间轴',
     wizardDatesInvalid: '训练期至少 365 天，验证期至少 30 天，两段日期需有效且互不重叠。',
-    wizardNumericInvalid: '请填写有效的预热步数、流域面积和主河道长度。',
+    wizardNumericInvalid: '请检查预热步数。大伙房模型还需要有效的主河道长度。',
     wizardParameterRangeTitle: '参数搜索范围',
     wizardParameterRangeHelp: '留空使用默认边界。可只调整某个参数的下限或上限。',
     wizardParameterRangeInvalid: '参数 {name} 的下限必须小于上限，两项都须为有限数值。',
@@ -1010,6 +1066,21 @@
     wizardLoss: '目标函数',
     wizardAlgorithm: '算法',
     wizardAdvanced: '高级选项',
+    wizardAlgorithmParams: '自定义算法参数',
+    wizardAlgorithmParamsHint: '启用后使用下方的搜索设置。未改动的值采用表单中的默认值。',
+    wizardAlgorithmParamsInvalid: '请检查算法参数的数值和范围。',
+    wizardSceBudgetLow: '当前复合形数量需要至少 {n} 次模型评估。',
+    wizardAlgoRep: '最大模型评估次数',
+    wizardAlgoNgs: '复合形数量',
+    wizardAlgoKstop: '收敛判断轮数',
+    wizardAlgoPeps: '参数变化阈值',
+    wizardAlgoPercento: '目标函数变化阈值（%）',
+    wizardAlgoSeed: '随机种子',
+    wizardAlgoMaxIterations: '最大迭代次数',
+    wizardAlgoFtol: '目标函数收敛容差',
+    wizardForce: '强制重算',
+    wizardForceHint: '忽略相同配置下已保存的率定结果。',
+    wizardDatasetArea: '模型从数据集读取各流域的面积。请确认所选流域都有面积记录。',
     wizardWarmup: '预热步数',
     wizardArea: '流域面积 km²',
     wizardRiver: '主河道长度 km',
@@ -1038,23 +1109,13 @@
     wizardCatalogIncomplete: '流域清单未读全，可按已知编号添加。',
     wizardBasinNumber: '流域编号',
     wizardBasinSelect: '选择流域',
-    wizardObservations: '径流观测时段',
-    wizardBasinUnknownSpan: '覆盖未知',
-    wizardBasinNoSpan: '无已记录有效时段',
     wizardBasinRegion: '水文分区',
     wizardBasinRegionHuc2: '水文分区（USGS HUC2）',
     wizardBasinAllRegions: '不限水文分区',
     wizardBasinSelectedRegions: '已选 {n} 个分区',
-    wizardBasinNoRegions: '当前数据集暂无可读取的水文分区',
-    wizardBasinAuditFilter: '数据可用性核查',
-    wizardBasinAnyAudit: '不限核查结果',
-    wizardBasinAuditPassed: '核查通过',
-    wizardBasinAuditLoading: '正在读取核查结果…',
     wizardBasinRows: '第 {start}–{end} 条，共 {total} 个流域',
-    wizardBasinAudit: '本次数据核查',
-    wizardBasinAuditEmpty: '暂无结果',
     wizardBasinMore: '另有 {n} 个',
-    wizardSharedGeometry: '手填的流域面积和主河道长度会应用到本次所有流域。',
+    wizardSharedGeometry: '填写的主河道长度会应用到本次所有流域。',
     wizardSubmitBatch: '提交 {n} 个流域率定',
     wizardPicked: '已选 {n} 个流域',
     jobQueued: '排队中',
@@ -1076,8 +1137,22 @@
     jobDetails: '任务详情',
     jobConfiguration: '任务配置',
     jobBasinProgress: '流域进度',
+    jobParallelConfigured: "本批并行 {n} 个流域",
+    jobParallelTarget: '当前并行上限 {n}',
+    jobParallelPeak: '最高同时执行 {n} 个流域',
+    jobParallelObserved: "正在执行 {n} 个流域",
+    jobParallelMemory: '自动并行受空闲内存限制。',
+    jobParallelCpu: "自动并行受可用 CPU 核数限制。",
+    jobParallelLoad: '自动并行正在按 CPU 负载控制启动数量。',
+    jobParallelExternal: "外接模型按流域串行执行。",
+    jobParallelSetting: "流域并行数",
+    jobParallelAuto: "自动（按 CPU 和空闲内存）",
+    jobParallelAutoHint: '任务运行时根据 CPU 负载和空闲内存调整，已开始率定的流域继续运行。',
+    jobParallelSerial: "1 个（串行）",
+    jobParallelHint: "手动设置会按指定数量启动，请按本机负载选择。",
+    jobFilterAll: "全部",
+    jobFilterWaiting: '等待中',
     jobBasinsFinished: '已结束 {done}/{total} 个流域',
-    jobBasinTotals: '{saved} 成功 · {failed} 失败 · {waiting} 等待 · {running} 正在执行',
     jobBasinView: '筛选流域状态',
     jobNoBasinMatches: '当前筛选没有匹配的流域。',
     jobLoadingBasins: '正在读取逐流域进度…',
@@ -1152,8 +1227,6 @@
     modelListTitle: 'Model list',
     modelImported: 'Imported',
     modelImport: 'Add model',
-    modelDev: 'In development',
-    modelDevHint: 'Model parsing and onboarding are in development; behavior and results may change.',
     modelImportFiles: 'Choose model files',
     modelImportDrop: 'Drop model files here',
     modelImportFormat: 'Choose a .py file with HYDROSYSTEM_MODEL, model.py + model.yaml, or a document with Python and YAML blocks. Up to 2 MiB.',
@@ -1192,13 +1265,53 @@
     wizardBackModel: 'Back to model',
     wizardDataSection: 'Dataset and basins',
     wizardPeriods: 'Training and validation periods',
-    wizardSettings: 'Calibration settings',
+    wizardSettings: 'Calibration algorithm and parameters',
     wizardRunSummary: 'Run summary',
     wizardDateStart: 'Start date',
     wizardDateEnd: 'End date',
-    wizardCoverage: 'Data coverage {start} to {end}',
+    wizardSharedPeriods: 'Selected basins share the dates below. Check input coverage after setting the periods.',
+    wizardAttentionBasins: 'Data notes for {n} selected basins',
+    wizardCalibrationInputs: 'Calibration requires precipitation, potential evapotranspiration and observed streamflow for the selected periods.',
+    wizardEventCalibrationPending: 'Flood-event calibration is under development.',
+    wizardNoContinuousPeriod: 'No check on record',
+    wizardContinuousPeriodUnknown: 'Undetermined',
+    wizardContinuousLoading: 'Reading saved checks…',
+    wizardContinuousReadError: 'Could not load saved checks',
+    wizardCheckSelected: 'Check selected basins',
+    wizardRecheckSelected: 'Recheck selected basins',
+    wizardCheckNeedsBasins: 'Select basins above to check them.',
+    wizardCheckingSelected: 'Reading the selected basin series…',
+    wizardCheckedSelected: '{done}/{total} selected basins checked',
+    wizardCheckPendingSelected: 'Selected basins have not been checked for these dates',
+    wizardCheckedReady: '{n} passed',
+    wizardCheckedReview: '{n} suggested for review',
+    wizardRepairArtifactOnly: 'Repair output available · calibration reads the source data',
+    wizardSelectionIssues: '{n} basins have insufficient coverage or unreadable data',
+    wizardRemoveIneligible: 'Remove these {n} basins',
+    wizardAdjustDates: 'Adjust dates automatically',
+    wizardAdjustDatesWorking: 'Finding and checking suitable dates…',
+    wizardAdjustDatesDone: 'Dates adjusted and selected basins rechecked.',
+    wizardAdjustDatesUnavailable: 'No suggested period passed checks for all selected basins. Adjust the dates manually or remove basins with insufficient coverage.',
+    wizardAdjustSubsetTitle: 'Suggested plan keeps {kept}/{total} basins',
+    wizardAdjustSubsetRemoved: 'Basins to remove from this job',
+    wizardAdjustSubsetConfirm: 'Apply suggestion and remove basins',
+    wizardAdjustSubsetDone: 'Suggested dates applied and {kept} basins kept.',
+    wizardPhase_warmup: 'Training warm-up',
+    wizardPhase_train: 'Training period',
+    wizardPhase_validationWarmup: 'Validation warm-up',
+    wizardPhase_validation: 'Validation period',
+    wizardCoverageGap: '{variable} has missing or invalid data at the {side} of the period',
+    wizardCoverageFirst: 'start',
+    wizardCoverageLast: 'end',
+    wizardCoverageBoth: 'start and end',
+    wizardCoverageEmpty: 'Insufficient overlapping valid records',
+    wizardCoverageTooFew: 'Only {actual} usable steps across all variables (at least {required} needed)',
+    wizardCoverageMissing: 'Missing calibration variables',
+    wizardCoverageRead: 'Could not read the time series',
+    wizardCoverageUnitMissing: 'The dataset has no series for this basin and interval',
+    wizardCoverageGrid: 'Could not construct a valid time grid',
     wizardDatesInvalid: 'Use valid, non-overlapping periods with at least 365 training days and 30 validation days.',
-    wizardNumericInvalid: 'Enter valid values for warm-up days, basin area and main river length.',
+    wizardNumericInvalid: 'Check the warm-up steps. DHF also requires a valid main river length.',
     wizardParameterRangeTitle: 'Parameter search bounds',
     wizardParameterRangeHelp: 'Leave the defaults in place or override either bound for a parameter.',
     wizardParameterRangeInvalid: 'Enter two finite bounds for {name}, with the lower bound below the upper bound.',
@@ -1230,6 +1343,21 @@
     wizardLoss: 'Objective',
     wizardAlgorithm: 'Algorithm',
     wizardAdvanced: 'Advanced',
+    wizardAlgorithmParams: 'Custom algorithm settings',
+    wizardAlgorithmParamsHint: 'Use the search settings below. Fields you leave unchanged use the displayed defaults.',
+    wizardAlgorithmParamsInvalid: 'Check the algorithm parameter values and ranges.',
+    wizardSceBudgetLow: 'The selected number of complexes requires at least {n} model evaluations.',
+    wizardAlgoRep: 'Maximum model evaluations',
+    wizardAlgoNgs: 'Number of complexes',
+    wizardAlgoKstop: 'Convergence window in iterations',
+    wizardAlgoPeps: 'Parameter convergence threshold',
+    wizardAlgoPercento: 'Objective change threshold (%)',
+    wizardAlgoSeed: 'Random seed',
+    wizardAlgoMaxIterations: 'Maximum iterations',
+    wizardAlgoFtol: 'Objective convergence tolerance',
+    wizardForce: 'Force recalculation',
+    wizardForceHint: 'Ignore saved calibrations with matching settings.',
+    wizardDatasetArea: 'The model reads each basin’s area from the dataset. Make sure the selected basins have an area recorded.',
     wizardWarmup: 'Warm-up steps',
     wizardArea: 'Basin area km²',
     wizardRiver: 'Main river length km',
@@ -1258,23 +1386,13 @@
     wizardCatalogIncomplete: 'The basin catalog is incomplete. You can still add known IDs.',
     wizardBasinNumber: 'Basin ID',
     wizardBasinSelect: 'Select basin',
-    wizardObservations: 'Streamflow record',
-    wizardBasinUnknownSpan: 'Unknown coverage',
-    wizardBasinNoSpan: 'No usable span recorded',
     wizardBasinRegion: 'Hydrologic region',
     wizardBasinRegionHuc2: 'Hydrologic region (USGS HUC2)',
     wizardBasinAllRegions: 'Any hydrologic region',
     wizardBasinSelectedRegions: '{n} regions selected',
-    wizardBasinNoRegions: 'No hydrologic regions available for this dataset',
-    wizardBasinAuditFilter: 'Data usability check',
-    wizardBasinAnyAudit: 'Any check result',
-    wizardBasinAuditPassed: 'Check passed',
-    wizardBasinAuditLoading: 'Reading check results…',
     wizardBasinRows: '{start}–{end} of {total} basins',
-    wizardBasinAudit: 'Input check for this run',
-    wizardBasinAuditEmpty: 'No result',
     wizardBasinMore: '{n} more',
-    wizardSharedGeometry: 'A manually entered basin area or river length applies to every selected basin.',
+    wizardSharedGeometry: 'The entered main river length applies to every selected basin.',
     wizardSubmitBatch: 'Submit calibration for {n} basins',
     wizardPicked: '{n} basins selected',
     jobQueued: 'Queued',
@@ -1296,8 +1414,22 @@
     jobDetails: 'Task details',
     jobConfiguration: 'Task configuration',
     jobBasinProgress: 'Basin progress',
+    jobParallelConfigured: "{n} concurrent basins this batch",
+    jobParallelTarget: 'Current concurrency limit: {n}',
+    jobParallelPeak: 'Peak concurrency: {n} basins',
+    jobParallelObserved: "{n} basins running",
+    jobParallelMemory: 'Automatic concurrency is limited by free memory.',
+    jobParallelCpu: "Auto concurrency was limited by available CPU cores.",
+    jobParallelLoad: 'Automatic concurrency is adjusting starts based on CPU load.',
+    jobParallelExternal: "Imported models run one basin at a time.",
+    jobParallelSetting: "Concurrent basins",
+    jobParallelAuto: "Auto (CPU and free memory)",
+    jobParallelAutoHint: 'Adjusts to CPU load and free memory during the job. Basins already running continue.',
+    jobParallelSerial: "1 (serial)",
+    jobParallelHint: "Manual mode uses the selected count. Choose a count that fits the machine load.",
+    jobFilterAll: "All",
+    jobFilterWaiting: 'Waiting',
     jobBasinsFinished: '{done}/{total} basins finished',
-    jobBasinTotals: '{saved} succeeded · {failed} failed · {waiting} waiting · {running} running',
     jobBasinView: 'Filter basin status',
     jobNoBasinMatches: 'No basins match these filters.',
     jobLoadingBasins: 'Reading basin progress…',
@@ -1384,7 +1516,6 @@
     wizardBasinQuery: '搜索流域编号',
     wizardBasinAdd: '添加编号',
     wizardBasinNone: '这个数据集里没有匹配的流域。',
-    wizardDhfHint: 'dhf 必须填流域面积与主河道长度（数据表里没有这两列）。',
     wizardParamsToggle: '{n} 个参数 · 使用默认范围',
     wizardParamsToggleOpen: '{n} 个参数 · 收起',
     paramCol: '参数',
@@ -1432,7 +1563,6 @@
     wizardBasinQuery: 'Search basin IDs',
     wizardBasinAdd: 'Add IDs',
     wizardBasinNone: 'No basin here matches that.',
-    wizardDhfHint: 'dhf needs basin area and main river length (not in the data table).',
     wizardParamsToggle: '{n} parameters · default ranges',
     wizardParamsToggleOpen: '{n} parameters · collapse',
     paramCol: 'Parameter',
@@ -2550,7 +2680,7 @@ function publicAliasOf(value) {
     { id: 'gr5j', nParams: 5, timeUnits: ['1D'], summary: 'GR5J（5 参数）' },
     { id: 'gr6j', nParams: 6, timeUnits: ['1D'], summary: 'GR6J（6 参数），GR 系列最完整版本' },
     { id: 'hymod', nParams: 5, timeUnits: ['1D'], summary: 'HYMOD（5 参数），经典概念性模型，首调较慢（JIT 编译）' },
-    { id: 'dhf', nParams: 18, timeUnits: ['1D'], summary: '大伙房模型（18 参数），需要额外提供 mainRiverLength 与 basinArea' },
+    { id: 'dhf', nParams: 18, timeUnits: ['1D'], summary: '大伙房模型（18 参数），需要流域面积和主河道长度' },
   ];
 
 /**
@@ -3251,6 +3381,7 @@ function modelTimeLabel(item, t) {
       '.hyd-rate-stack{gap:14px;}' +
       '.hyd-rate-card,.hyd-jobs{border:1px solid var(--hyd-line);border-radius:12px;background:var(--hyd-card);padding:16px;min-width:0;}' +
       '.hyd-rate-card{padding:clamp(14px,2.1cqi,22px);}' +
+      '.hyd-rate-stack>.hyd-rate-card{border-color:var(--hyd-line2);border-width:1.5px;}' +
       '.hyd-rate-card>h3{margin:0 0 14px;color:var(--hyd-fg);font-size:16px;font-weight:680;line-height:1.3;}' +
       '.hyd-rate-field{display:flex;flex-direction:column;gap:5px;min-width:0;color:var(--hyd-fg2);font-size:12px;}' +
       '.hyd-rate-field .hyd-input,.hyd-rate-field .hyd-select{box-sizing:border-box;width:100%;min-width:0;min-height:34px;}' +
@@ -3259,23 +3390,26 @@ function modelTimeLabel(item, t) {
       '.hyd-rate .hyd-select{appearance:auto;}.hyd-rate input[type=date]{font-variant-numeric:tabular-nums;}' +
       '.hyd-rate .hyd-input:focus-visible,.hyd-rate .hyd-select:focus-visible,.hyd-rate button:focus-visible{' +
       'outline:2px solid var(--hyd-water);outline-offset:2px;}' +
-      '.hyd-rate-source{display:grid;gap:12px;grid-template-columns:minmax(155px,1fr) minmax(0,1.6fr);}' +
-      '.hyd-rate-search{display:flex;align-items:end;gap:8px;}.hyd-rate-search .hyd-rate-field{flex:1;}' +
+      '.hyd-rate-source{display:flex;align-items:end;flex-wrap:wrap;gap:12px;}' +
+      '.hyd-rate-source>.hyd-rate-field:first-child{flex:1 1 12rem;max-width:24rem;}' +
+      '.hyd-rate-source>.hyd-rate-field+.hyd-rate-field{flex:0 1 8rem;}' +
       '.hyd-rate-catalog{min-width:0;border:1px solid var(--hyd-line);border-radius:9px;overflow:auto;}' +
       '.hyd-rate-catalog .hyd-table th{background:var(--hyd-sunken);font-weight:650;color:var(--hyd-fg2);}' +
       '.hyd-rate-catalog .hyd-table td,.hyd-rate-catalog .hyd-table th[scope=row]{padding:6px 8px;}' +
       '.hyd-rate-catalog .hyd-table tr:last-child td,.hyd-rate-catalog .hyd-table tbody tr:last-child th{border-bottom:0;}' +
       '.hyd-rate-catalog .hyd-table td:first-child{width:34px;text-align:center;}' +
-      '.hyd-rate-catalog .hyd-table tbody th{overflow-wrap:anywhere;white-space:normal;background:none;}' +
+      '.hyd-rate-catalog .hyd-table tbody th{overflow-wrap:anywhere;white-space:normal;background:none;color:var(--hyd-fg);}' +
       '.hyd-rate-catalog .hyd-table tr[data-selected=true] td,.hyd-rate-catalog .hyd-table tr[data-selected=true] th{background:var(--hyd-brand-soft);}' +
       '.hyd-rate-catalog input[type=checkbox]{accent-color:var(--hyd-water);cursor:pointer;}' +
       '.hyd-rate-catalog input[type=checkbox]:focus-visible{outline:2px solid var(--hyd-water);outline-offset:2px;}' +
-      '.hyd-rate-catalog .hyd-tag{white-space:normal;}' +
-      '.hyd-rate-catalog-period{font-variant-numeric:tabular-nums;}' +
+      '.hyd-rate-catalog .hyd-table td:last-child{white-space:normal;overflow-wrap:anywhere;}' +
       '.hyd-rate-catalog-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));align-items:start;gap:8px 12px;}' +
-      '.hyd-rate-region{border:1px solid var(--hyd-line2);background:var(--hyd-panel);border-radius:8px;min-width:0;}' +
+      '.hyd-rate-region{position:relative;border:1px solid var(--hyd-line2);background:var(--hyd-panel);border-radius:8px;min-width:0;}' +
+      '.hyd-rate-region[open]{z-index:15;}' +
       '.hyd-rate-region summary{box-sizing:border-box;min-height:36px;padding:7px 9px;cursor:pointer;color:var(--hyd-fg);font-size:13px;}' +
-      '.hyd-rate-region-options{display:grid;max-height:190px;overflow:auto;padding:3px 9px 7px;border-top:1px solid var(--hyd-line);}' +
+      '.hyd-rate-region-options{position:absolute;inset-inline:0;inset-block-start:calc(100% + 4px);display:grid;' +
+      'max-height:min(15rem,40vh);overflow:auto;overscroll-behavior:contain;padding:3px 9px 7px;' +
+      'background:var(--hyd-panel);border:1px solid var(--hyd-line2);border-radius:8px;box-shadow:0 5px 18px rgba(16,32,48,.16);}' +
       '.hyd-rate-region-options label{display:flex;align-items:center;gap:7px;min-height:28px;cursor:pointer;overflow-wrap:anywhere;font-size:12px;}' +
       '.hyd-rate-region-options input{accent-color:var(--hyd-water);flex:none;}.hyd-rate-region-count{margin-inline-start:auto;color:var(--hyd-mut);}' +
       '.hyd-rate-catalog-pages,.hyd-rate-quick-head,.hyd-rate-quick-row,.hyd-rate-quick-options{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;}' +
@@ -3302,15 +3436,22 @@ function modelTimeLabel(item, t) {
       '.hyd-rate-basin-import textarea{width:100%;box-sizing:border-box;min-height:64px;resize:vertical;}' +
       '.hyd-rate-basin-import input[type=file]{font:inherit;max-width:100%;}' +
       '.hyd-rate-selected .hyd-rate-picks{max-height:96px;overflow:auto;padding:4px;}' +
-      '.hyd-rate-coverage{margin:0;color:var(--hyd-fg2);font-size:12px;font-variant-numeric:tabular-nums;}' +
+      '.hyd-rate-preflight-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;}' +
+      '.hyd-rate-preflight-issues{border:1px solid var(--hyd-line2);border-radius:9px;padding:10px 12px;min-width:0;}' +
+      '.hyd-rate-preflight-issues ul{margin:8px 0 0;padding-inline-start:20px;max-height:13rem;overflow:auto;}' +
+      '.hyd-rate-preflight-issues li{padding-block:4px;overflow-wrap:anywhere;}' +
       '.hyd-rate-periods{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:12px;min-width:0;}' +
       '.hyd-rate-period{margin:0;padding:9px 12px 12px;border:1px solid var(--hyd-line);border-radius:9px;min-width:0;display:grid;gap:8px;}' +
       '.hyd-rate-period:first-child{border-color:color-mix(in srgb,var(--hyd-water) 40%,var(--hyd-line));}' +
-      '.hyd-rate-period legend{padding:0 4px;font-size:13px;color:var(--hyd-fg);font-weight:650;}' +
+      '.hyd-rate-period legend{padding:0 4px;font-size:14px;color:var(--hyd-fg);font-weight:650;}' +
       '.hyd-rate-period:first-child legend{border-left:3px solid var(--hyd-water);padding-left:7px;}' +
       '.hyd-rate-period .hyd-rate-pair{grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr));}' +
       '.hyd-rate-warmup{display:flex;align-items:end;gap:8px 14px;flex-wrap:wrap;}' +
-      '.hyd-rate-warmup .hyd-rate-field{width:min(100%,140px);}.hyd-rate-warmup .hyd-note{padding-block:4px;}' +
+      '.hyd-rate-warmup .hyd-rate-field{width:min(100%,140px);}' +
+      '.hyd-rate-warmup .hyd-rate-check-btn{min-height:38px;background:var(--hyd-fg);border-color:var(--hyd-fg);' +
+      'color:var(--hyd-panel);font-weight:650;}' +
+      '.hyd-rate-warmup .hyd-rate-check-btn:hover:not(:disabled){opacity:.88;}' +
+      '.hyd-rate-warmup .hyd-rate-check-btn:disabled{opacity:.5;cursor:default;}' +
       '.hyd-rate-pair,.hyd-rate-presets{min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}' +
       '.hyd-rate-preset{width:100%;text-align:left;display:grid;gap:4px;align-content:start;background:var(--hyd-card);' +
       'color:var(--hyd-fg);border:1px solid var(--hyd-line2);border-radius:9px;padding:10px 12px;font:inherit;cursor:pointer;}' +
@@ -3318,7 +3459,16 @@ function modelTimeLabel(item, t) {
       '.hyd-rate-preset[aria-pressed=true]{border-color:var(--hyd-water);background:var(--hyd-brand-soft);}' +
       '.hyd-rate-preset b{font-size:14px;font-weight:650;}.hyd-rate-preset span{font-size:11.5px;color:var(--hyd-fg2);}' +
       '.hyd-rate-options{border-top:1px solid var(--hyd-line);padding-top:10px;}' +
-      '.hyd-rate-options .hyd-rate-fields{margin-top:12px;}' +
+      '.hyd-rate-advanced-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;' +
+      'border:1px solid var(--hyd-line2);border-radius:9px;background:var(--hyd-card);color:var(--hyd-fg);' +
+      'padding:9px 12px;font:inherit;font-weight:650;text-align:left;cursor:pointer;}' +
+      '.hyd-rate-advanced-toggle:hover{border-color:var(--hyd-mut);}' +
+      '.hyd-rate-options-body{margin-top:12px;}.hyd-rate-options .hyd-rate-pair{row-gap:10px;}' +
+      '.hyd-rate-option-check{display:flex;align-items:center;gap:8px;font-weight:600;}' +
+      '.hyd-rate-option-inline{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;}' +
+      '.hyd-rate-option-inline .hyd-rate-option-check,.hyd-rate-option-inline .hyd-note{font-size:12px;line-height:1.4;}' +
+      '.hyd-rate-option-inline .hyd-rate-option-check{white-space:nowrap;}' +
+      '.hyd-rate-option-inline input[type=checkbox]{margin-block:0;}' +
       '.hyd-rate-facts{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:10px;row-gap:7px;font-size:12px;margin:0;}' +
       '.hyd-rate-facts dt{color:var(--hyd-mut);}.hyd-rate-facts dd{margin:0;color:var(--hyd-fg);overflow-wrap:anywhere;}' +
       '.hyd-rate-summary{position:sticky;top:0;display:grid;gap:13px;border-top:3px solid var(--hyd-water);}' +
@@ -3340,6 +3490,9 @@ function modelTimeLabel(item, t) {
       '.hyd-rate-budget{font-size:12px;color:var(--hyd-fg2);font-variant-numeric:tabular-nums;}' +
       '.hyd-rate-params{max-height:240px;overflow:auto;}.hyd-rate-params .hyd-input{width:100%;box-sizing:border-box;min-width:0;}' +
       '.hyd-rate-params th,.hyd-rate-params td{white-space:normal;overflow-wrap:anywhere;}' +
+      '.hyd-rate-params .hyd-table th{color:var(--hyd-fg);font-weight:650;}' +
+      '.hyd-rate-params .hyd-input{color:var(--hyd-fg);font-weight:550;font-variant-numeric:tabular-nums;}' +
+      '.hyd-rate-params .hyd-input::placeholder{color:var(--hyd-fg2);opacity:1;}' +
       '.hyd-rate-error{color:var(--hyd-warn);font-size:12px;margin:0;}' +
       '.hyd-artifacts{container-type:inline-size;}' +
       '.hyd-artifacts>*{width:100%;max-width:1240px;align-self:center;box-sizing:border-box;}' +
@@ -3382,15 +3535,20 @@ function modelTimeLabel(item, t) {
       '.hyd-job-calls{font-variant-numeric:tabular-nums;}' +
       '.hyd-job-progress-list progress{width:100%;height:7px;accent-color:var(--hyd-water);}' +
       '.hyd-job-panel>progress{width:100%;height:9px;accent-color:var(--hyd-water);}' +
-      '.hyd-job-basin-filter{display:flex;flex-wrap:wrap;gap:6px;}.hyd-job-basin-filter input{flex:1 1 128px;min-width:0;}' +
-      '.hyd-job-basin-filter .hyd-select{max-width:100%;}.hyd-job-result-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;}' +
+      '.hyd-job-overview{display:grid;gap:7px;padding:12px;background:var(--hyd-brand-soft);border-radius:8px;}' +
+      '.hyd-job-overview h4{font-size:14px;}.hyd-job-total{font-size:18px;line-height:1.3;font-variant-numeric:tabular-nums;}' +
+      '.hyd-job-overview progress{width:100%;height:8px;accent-color:var(--hyd-water);}.hyd-job-config{background:var(--hyd-sunken);}' +
+      '.hyd-job-basin-filter{display:grid;gap:9px;}.hyd-job-basin-filter input{width:min(100%,22rem);min-width:0;}' +
+      '.hyd-subnav.hyd-job-basin-states{padding:0;gap:6px;}' +
+      '.hyd-job-result-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;}' +
       '.hyd-job-section{min-width:0;}.hyd-job-section .hyd-table td,.hyd-job-section .hyd-table th{white-space:normal;overflow-wrap:anywhere;}' +
       '.hyd-job-section .hyd-table th{width:35%;}' +
       '.hyd-job-results{gap:8px;}' +
       '.hyd-job-output{padding:8px 0;border-top:1px solid var(--hyd-line);}' +
       '.hyd-artifact-library{gap:12px;}.hyd-artifact-library .hyd-sec-h em{color:var(--hyd-fg2);}' +
       '.hyd-subnav.hyd-artifact-subnav{padding:0 0 11px;border-bottom:1px solid var(--hyd-line);gap:6px;}' +
-      '.hyd-artifact-subnav .hyd-chip[aria-pressed=true]{background:var(--hyd-brand-soft);border-color:var(--hyd-water);color:var(--hyd-fg);font-weight:650;}' +
+      '.hyd-artifact-subnav .hyd-chip[aria-pressed=true],.hyd-job-basin-states .hyd-chip[aria-pressed=true]{' +
+      'background:var(--hyd-brand-soft);border-color:var(--hyd-water);color:var(--hyd-fg);font-weight:650;}' +
       '.hyd-artifact-pane.hyd-pane{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);}' +
       '.hyd-card.hyd-artifact-row{width:100%;text-align:left;color:inherit;background:var(--hyd-card);font:inherit;cursor:pointer;' +
       'min-width:0;flex-wrap:wrap;gap:4px 12px;}' +
@@ -3421,8 +3579,6 @@ function modelTimeLabel(item, t) {
       '@container (max-width:760px){.hyd-artifact-pane.hyd-pane,.hyd-job-detail-grid.has-sides{grid-template-columns:minmax(0,1fr);}' +
       '.hyd-detail.hyd-artifact-detail{position:static;}.hyd-artifact-list{max-height:min(42vh,300px);overflow:auto;padding:3px;}}' +
       '@container (max-width:820px){.hyd-rate-layout{grid-template-columns:minmax(0,1fr);}.hyd-rate-summary{position:static;}}' +
-      '@container (min-width:821px) and (max-width:980px){.hyd-rate-source{grid-template-columns:minmax(0,1fr);}}' +
-      '@container (max-width:540px){.hyd-rate-source{grid-template-columns:minmax(0,1fr);}}' +
       '@container (max-width:360px){.hyd-rate-card{padding:12px;}.hyd-rate-presets{grid-template-columns:minmax(0,1fr);}}' +
       '@container (max-width:720px){.hyd-pane.hyd-model-pane{grid-template-columns:minmax(0,1fr);gap:14px;}' +
       '.hyd-model-list>.hyd-list{max-height:min(38vh,280px);overflow:auto;padding:3px;}' +
@@ -3514,10 +3670,36 @@ function modelTimeLabel(item, t) {
       '.hyd-quality-row.is-verified:not([aria-pressed=true]){background:color-mix(in srgb,var(--hyd-ok) 7%,var(--hyd-panel));}' +
       '.hyd-quality-repair{border-top:1px solid var(--hyd-line);padding-top:10px;display:grid;justify-items:start;gap:6px;}' +
       '.hyd-quality-repair .hyd-audit-progress,.hyd-quality-repair .hyd-audit-recheck-result{width:100%;}' +
-      '.hyd-quality-basin{font-size:12px;line-height:1.55;}.hyd-quality-period{display:grid;gap:5px;background:var(--hyd-sunken);padding:9px;border-radius:7px;}' +
-      '.hyd-quality-period strong{font-size:14px;font-variant-numeric:tabular-nums;}' +
-      '.hyd-quality-period small,.hyd-quality-track-dates{color:var(--hyd-fg2);}.hyd-quality-track{position:relative;height:8px;' +
-      'border-radius:4px;background:var(--hyd-line2);overflow:hidden;}.hyd-quality-track span{position:absolute;inset-block:0;background:var(--hyd-brand);}' +
+      '.hyd-quality-basin{font-size:12px;line-height:1.55;}.hyd-quality-period{display:flex;align-items:baseline;justify-content:space-between;gap:6px;' +
+      'min-width:0;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-ms-overflow-style:none;user-select:none;-webkit-user-select:none;cursor:grab;' +
+      'background:var(--hyd-sunken);padding:8px 9px;border-radius:7px;}' +
+      '.hyd-quality-period::-webkit-scrollbar{display:none;}' +
+      '.hyd-quality-period strong{font-size:13px;font-weight:750;line-height:1.35;flex:0 0 auto;}' +
+      '.hyd-quality-period .hyd-quality-period-dates{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;flex:0 0 auto;}' +
+      '.hyd-quality-track-dates{color:var(--hyd-fg2);}' +
+      '.hyd-quality-timeline{display:grid;gap:5px;}' +
+      '.hyd-quality-track-wrap{position:relative;}' +
+      '.hyd-quality-track{position:relative;height:12px;border-radius:4px;background:var(--hyd-line2);overflow:visible;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;}' +
+      '.hyd-quality-track::before{content:"";position:absolute;inset:-6px 0;}' +
+      '.hyd-quality-track-segment{position:absolute;inset-block:0;transition:transform .12s ease,box-shadow .12s ease;}' +
+      '.hyd-quality-track-segment:not(.state-0){min-width:1px;z-index:1;}' +
+      '.hyd-quality-track-segment.is-start{border-radius:4px 0 0 4px;}.hyd-quality-track-segment.is-end{border-radius:0 4px 4px 0;}' +
+      '.hyd-quality-track-segment.is-active{transform:translateY(-5px);border-radius:3px;z-index:4;box-shadow:0 2px 6px color-mix(in srgb,var(--hyd-fg) 30%,transparent);}' +
+      '.hyd-quality-track-segment.state-0,.hyd-quality-track-key.state-0{background:var(--hyd-brand);}' +
+      '.hyd-quality-track-segment.state-1,.hyd-quality-track-key.state-1{background:var(--hyd-bad);}' +
+      '.hyd-quality-track-segment.state-2,.hyd-quality-track-key.state-2{background:var(--hyd-warn);}' +
+      '.hyd-quality-track-segment.state-3,.hyd-quality-track-key.state-3{background:repeating-linear-gradient(135deg,var(--hyd-bad) 0 3px,var(--hyd-warn) 3px 5px);}' +
+      '.hyd-quality-track-segment.state-4,.hyd-quality-track-key.state-4{background:repeating-linear-gradient(135deg,var(--hyd-line2) 0 3px,var(--hyd-warn) 3px 5px);}' +
+      '.hyd-quality-tooltip{position:absolute;bottom:calc(100% + 7px);transform:translateX(-50%);z-index:6;display:grid;gap:1px;padding:6px 9px;border-radius:7px;' +
+      'background:var(--hyd-panel);border:1px solid var(--hyd-line2);box-shadow:0 4px 14px color-mix(in srgb,var(--hyd-fg) 16%,transparent);' +
+      'font-size:11px;line-height:1.45;color:var(--hyd-fg);white-space:nowrap;pointer-events:none;text-align:left;}' +
+      '.hyd-quality-tooltip strong{font-size:11px;font-weight:700;}' +
+      '.hyd-quality-tooltip .hyd-quality-tooltip-range{font-variant-numeric:tabular-nums;}' +
+      '.hyd-quality-tooltip small{color:var(--hyd-fg2);font-size:10px;}' +
+      '.hyd-quality-longest .hyd-btn{justify-self:start;}' +
+      '.hyd-quality-longest p{margin:0;}' +
+      '.hyd-quality-track-legend{display:flex;gap:4px 12px;flex-wrap:wrap;color:var(--hyd-fg2);font-size:11px;}' +
+      '.hyd-quality-track-legend span{display:inline-flex;gap:5px;align-items:center;}.hyd-quality-track-key{width:10px;height:7px;border-radius:2px;}' +
       '.hyd-quality-track-dates{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;font-size:10px;font-variant-numeric:tabular-nums;}' +
       '.hyd-data-quality-title{margin:0;color:var(--hyd-fg);font-size:14px;}' +
       '.hyd-audit-section,.hyd-audit-focus{border:1px solid var(--hyd-line);border-radius:10px;padding:11px 12px;}' +
@@ -3621,10 +3803,15 @@ function modelTimeLabel(item, t) {
 
   function ensureStyles() {
     try {
-      if (document.getElementById(STYLE_ID)) return;
+      var current = document.getElementById(STYLE_ID);
+      var stylesheet = css();
+      if (current) {
+        if (current.textContent !== stylesheet) current.textContent = stylesheet;
+        return;
+      }
       var el = document.createElement('style');
       el.id = STYLE_ID;
-      el.textContent = css();
+      el.textContent = stylesheet;
       (document.head || document.documentElement).appendChild(el);
     } catch (_error) {
       /* 样式注入失败不该影响功能 */
@@ -5222,6 +5409,163 @@ function modelTimeLabel(item, t) {
         return { row, status, range, days: row.unit === '1D' && range ? periodDays(range) : 0 };
       }
 
+      function withConfirmedBasinQuality(item, entry) {
+        if (!entry || item.status === 'full') return item;
+        return { ...item, status: 'full', confirmed: entry, range: entry.window,
+          days: item.row.unit === '1D' ? periodDays(entry.window) : 0 };
+      }
+
+      // 最长连续有效时段行：默认一行显示；面板过窄放不下时用指针拖动横向查看，
+      // 不显示原生滚动条（用户明确要求「不要有下方的滑块」）。
+      function PeriodRangeRow({ t, confirmed, range }) {
+        var drag = React.useRef(null);
+        return h('div', { className: 'hyd-quality-period',
+          onPointerDown: function (event) {
+            var element = event.currentTarget;
+            if (!element || !(element.scrollWidth > element.clientWidth)) return;
+            drag.current = { x: event.clientX, left: element.scrollLeft };
+            if (element.setPointerCapture && event.pointerId !== undefined) {
+              try { element.setPointerCapture(event.pointerId); } catch (error) { /* 捕获失败时仍可拖动 */ }
+            }
+          },
+          onPointerMove: function (event) {
+            var track = drag.current;
+            if (!track || (event.buttons !== undefined && !event.buttons)) return;
+            var dx = event.clientX - track.x;
+            if (dx !== 0) event.currentTarget.scrollLeft = track.left - dx;
+          },
+          onPointerUp: function () { drag.current = null; },
+          onPointerCancel: function () { drag.current = null; },
+          onLostPointerCapture: function () { drag.current = null; },
+        },
+          h('strong', null, t(confirmed ? 'dataAuditConfirmedRange' : 'dataQualityLongest')),
+          h('span', { className: 'hyd-quality-period-dates' }, periodText(range)));
+      }
+
+      function BasinCoverageTimeline({ dataset, row, t, enabled }) {
+        var [loaded, setLoaded] = React.useState(null);
+        var [error, setError] = React.useState('');
+        var [tip, setTip] = React.useState(null);
+        var dailyWindow = row.unit === '1D' && periodDays(row.window) > 0;
+        var measured = loaded || row;
+        var known = measured.coverageRuns;
+        var size = measured.steps;
+        var unreliable = measured.duplicate || measured.invalidTime || measured.outOfOrder ||
+          measured.offGrid || measured.optionalMissing?.length || measured.missingVariables?.length;
+        var runs = Array.isArray(known) ? known :
+          !unreliable && size > 0 && size === measured.usableSteps ? [[0, size, 0]] : null;
+
+        var shouldLoad = enabled && dailyWindow && !unreliable && !runs && !loaded;
+        useEffectSafe(function () {
+          if (!shouldLoad) return;
+          var active = true;
+          var controller = new AbortController();
+          setError('');
+          apiGet('/dataset-audit-coverage?dataset=' + encodeURIComponent(dataset) +
+            '&basinId=' + encodeURIComponent(row.id) + '&timeUnit=' + encodeURIComponent(row.unit), controller.signal)
+            .then(body => {
+              if (!active) return;
+              setLoaded(body.coverage || {});
+            })
+            .catch(failure => { if (active) setError(errorText(failure)); });
+          return function () { active = false; controller.abort(); };
+        }, [shouldLoad, dataset, row.id, row.unit]);
+        if (!dailyWindow) return null;
+
+        var labels = ['Valid', 'Missing', 'Invalid', 'Both', 'Mixed'];
+        function label(code) {
+          return t('dataQualityTimeline' + labels[code]);
+        }
+        function dateAt(day) {
+          return new Date(Date.parse(measured.window[0] + 'T00:00:00Z') + day * 86400000).toISOString().slice(0, 10);
+        }
+        function pointAt(event) {
+          if (!runs || !size || !event || !event.currentTarget) return null;
+          var track = event.currentTarget;
+          var rect = typeof track.getBoundingClientRect === 'function' ? track.getBoundingClientRect() : null;
+          if (!rect || !(rect.width > 0)) return null;
+          var width = rect.width;
+          var x = Math.min(Math.max(event.clientX - rect.left, 0), width - 0.01);
+          var spans = runs.map(run => ({
+            start: run[0], end: run[1], code: run[2],
+            left: run[0] / size * width, right: run[1] / size * width,
+            width: (run[1] - run[0]) / size * width,
+          }));
+          var containing = spans.find(span => x >= span.left && x < span.right) || spans[spans.length - 1];
+          // 很短的时段在整条时间轴上可能还不到 1px，鼠标几乎不可能正好压在它上面；
+          // 指针靠近短段（±4px）时优先吸附到最近的短段，长段边缘的几像素让给短段。
+          var tolerance = 4;
+          var near = spans.filter(span => span.width < 6 && x >= span.left - tolerance && x <= span.right + tolerance);
+          var chosen = containing;
+          if (near.length > 0) {
+            var best = null;
+            var bestDistance = Infinity;
+            near.forEach(function (span) {
+              var distance = x < span.left ? span.left - x : (x > span.right ? x - span.right : 0);
+              if (distance < bestDistance) { bestDistance = distance; best = span; }
+            });
+            if (best) chosen = best;
+          }
+          return chosen ? { code: chosen.code, start: chosen.start, end: chosen.end, x: x, width: width } : null;
+        }
+        function showTip(event) {
+          setTip(pointAt(event));
+        }
+        function clearTip() {
+          setTip(null);
+        }
+        function tooltip(hit) {
+          // 提示框按指针位置跟随，靠近两端时夹在轨道范围内，避免被面板裁掉。
+          var half = Math.min(104, hit.width / 2);
+          var left = Math.min(Math.max(hit.x, half), Math.max(hit.width - half, half));
+          return h('div', { className: 'hyd-quality-tooltip', role: 'tooltip', style: { left: left + 'px' } },
+            h('strong', { className: 'hyd-quality-tooltip-label' }, label(hit.code)),
+            h('span', { className: 'hyd-quality-tooltip-range' }, periodText([dateAt(hit.start), dateAt(hit.end - 1)])),
+            h('small', { className: 'hyd-quality-tooltip-days' },
+              fillText(t('dataQualityTimelineDays'), { n: String(hit.end - hit.start) })));
+        }
+        var trackProps = {
+          className: 'hyd-quality-track', role: 'img',
+          'aria-label': t('dataQualityTimeline') + ' · ' + periodText(measured.window),
+          onPointerMove: showTip,
+          // 按下后捕获指针：鼠标可直接拖动查看，触屏也能按住滑动查看时段信息。
+          onPointerDown: function (event) {
+            var track = event.currentTarget;
+            if (track && track.setPointerCapture && event.pointerId !== undefined) {
+              try { track.setPointerCapture(event.pointerId); } catch (error) { /* 捕获失败时仍可悬停 */ }
+            }
+            showTip(event);
+          },
+          onPointerUp: clearTip,
+          onPointerCancel: clearTip,
+          onPointerLeave: function (event) {
+            if (event.buttons === undefined || !event.buttons) clearTip();
+          },
+        };
+        return h('div', { className: 'hyd-quality-timeline' },
+          h('strong', null, t('dataQualityTimeline')),
+          runs && size > 0 ? h(Frag, null,
+            h('div', { className: 'hyd-quality-track-wrap' },
+              h('div', trackProps,
+                runs.map(([start, end, code]) => {
+                  var active = tip !== null && tip.code === code && tip.start === start && tip.end === end;
+                  return h('span', {
+                    key: start, className: 'hyd-quality-track-segment state-' + code +
+                      (start === 0 ? ' is-start' : '') + (end === size ? ' is-end' : '') + (active ? ' is-active' : ''),
+                    'aria-label': label(code) + ' · ' + periodText([dateAt(start), dateAt(end - 1)]),
+                    style: { insetInlineStart: (start / size * 100) + '%', width: ((end - start) / size * 100) + '%' },
+                  });
+                })),
+              tip ? tooltip(tip) : null),
+            h('div', { className: 'hyd-quality-track-dates' }, h('span', null, measured.window[0]), h('span', null, measured.window[1])),
+            h('div', { className: 'hyd-quality-track-legend' },
+              [...new Set(runs.map(run => run[2]))].sort().map(code => h('span', { key: code },
+                h('i', { className: 'hyd-quality-track-key state-' + code, 'aria-hidden': true }), label(code))))) :
+            unreliable || loaded ? h('p', { className: 'hyd-note' }, t('dataQualityTimelineBlocked')) :
+              shouldLoad && !error ? h('p', { className: 'hyd-note', role: 'status' }, t('dataQualityLoadingTimeline')) : null,
+          error ? h('p', { className: 'hyd-note', role: 'alert' }, error) : null);
+      }
+
       function DatasetAudit(props) {
         var t = props.t;
         var id = props.dataset.id;
@@ -5387,10 +5731,25 @@ function modelTimeLabel(item, t) {
               onClick: function () { apiPost('/reveal', { artifactId: result.artifact })
                 .catch(error => setFailure(errorText(error))); } }, t('dataRepairOpen')) : null);
         }
-        function basinRepairResult(row, range) {
+        // 修复失败后的建议：若该流域还有一段最长连续有效时段，可以直接把它作为后续率定区间；
+        // 选择后走 recheck_basin 复核该时段，通过即记为「完整覆盖」。
+        function longestChoice(row, reportVariables, rechecking) {
+          var range = row.continuousUsableRange;
+          if (!Array.isArray(range) || range.length !== 2 || !(row.continuousUsableSteps > 0)) return null;
+          return h('div', { className: 'hyd-audit-notice hyd-quality-longest', role: 'note' },
+            h('strong', null, t('dataLongestChoiceTitle')),
+            h('p', { className: 'hyd-note' }, fillText(t('dataLongestChoiceNote'), { period: periodText(range) })),
+            h('button', { type: 'button', className: 'hyd-btn hyd-mini accent',
+              disabled: running || !hostReady || !hasFetch() || rechecking,
+              onClick: function () { runRecheck(row, range, reportVariables); } },
+              t(rechecking ? 'dataAuditRecheckRunning' : 'dataLongestChoiceUse')));
+        }
+        function basinRepairResult(row, range, reportVariables) {
           var result = audits.repair?.status === 'done' ? audits.repair.result : null;
           var outcome = result?.outcomes?.find(item => item.id === row.id && item.unit === row.unit);
           if (!outcome) return null;
+          var key = recheckKey(row);
+          var rechecking = pending === key || rechecks[key]?.status === 'running';
           return h('div', { className: 'hyd-audit-recheck-result' },
             h('strong', null, t('dataRepairBasinResult')),
             outcome.window ? h('span', { className: 'hyd-note' }, periodText(outcome.window)) : null,
@@ -5402,7 +5761,9 @@ function modelTimeLabel(item, t) {
                 variable: auditVariableLabel(gap.variable, t), steps: gap.steps, longest: gap.longest,
                 period: periodText(gap.window.map(date => row.unit === '1D' ? date.slice(0, 10) : date.replace('T', ' '))),
               })))) : null,
-            range && outcome.remaining > 0 ? h('p', { className: 'hyd-note' }, t('dataRepairBasinAdvice')) : null);
+            range && outcome.remaining > 0
+              ? (longestChoice(row, reportVariables, rechecking) || h('p', { className: 'hyd-note' }, t('dataRepairBasinAdvice')))
+              : null);
         }
         function progress(audit, message) {
           var total = audit && audit.total > 0 ? audit.total : null;
@@ -5556,11 +5917,7 @@ function modelTimeLabel(item, t) {
             if (!previous || periodDays(entry.window) > periodDays(previous.window)) confirmed.set(entry.id, entry);
           });
           var scoped = (result.results || []).filter(row => row.unit === step).map(function (row) {
-            var item = basinQuality(row);
-            var entry = confirmed.get(row.id);
-            if (!entry || item.status === 'full') return item;
-            return { ...item, status: 'full', confirmed: entry, range: entry.window,
-              days: row.unit === '1D' ? periodDays(entry.window) : 0 };
+            return withConfirmedBasinQuality(basinQuality(row), confirmed.get(row.id));
           });
           var repairCount = scoped.filter(item => repairable(item.row)).length;
           var adjustCount = scoped.filter(function (item) {
@@ -5628,7 +5985,7 @@ function modelTimeLabel(item, t) {
                   h('small', { className: 'hyd-note' }, (item.confirmed ? t('dataAuditConfirmedRange') + ' · ' : '') + periodText(item.range))))) :
                   h('p', { className: 'hyd-quality-empty', role: 'status' }, t('dataQualityNoMatch'))),
 
-              active ? basinDetail(active, result.timeRange, reportVariables) : null),
+              active ? basinDetail(active, result.timeRange, reportVariables, audit.at) : null),
             adjustCount || repairCount || audits.repair || pending === 'repair' ? h('div', { className: 'hyd-quality-repair' },
               h('div', { className: 'hyd-audit-advice-actions' },
                 adjustCount ? h('button', { type: 'button', className: 'hyd-btn hyd-mini', disabled: running || !hostReady || !hasFetch(),
@@ -5639,27 +5996,20 @@ function modelTimeLabel(item, t) {
               repairCount ? h('p', { className: 'hyd-note' }, t('dataRepairScope')) : null) : null,
           );
         }
-        function basinDetail(item, reportRange, reportVariables) {
+        function basinDetail(item, reportRange, reportVariables, checkedAt) {
           var { row, range } = item;
-          var span = periodDays(row.window);
-          var left = item.days && span > 0 ? periodDays([row.window[0], range[0]]) - 1 : -1;
-          var showTimeline = left >= 0 && left + item.days <= span;
           return h('section', { className: 'hyd-quality-basin', key: recheckKey(row) },
             h('header', null, h('strong', { className: 'hyd-mono' }, row.id + ' · ' + row.unit), qualityTag(item)),
-            h('div', { className: 'hyd-quality-period' },
-              h('small', null, t(item.confirmed ? 'dataAuditConfirmedRange' : 'dataQualityLongest')),
-              h('strong', null, periodText(range)),
-              showTimeline ? h(Frag, null,
-                h('div', { className: 'hyd-quality-track', 'aria-hidden': true },
-                  h('span', { style: { insetInlineStart: (left / span * 100) + '%', width: (item.days / span * 100) + '%' } })),
-                h('div', { className: 'hyd-quality-track-dates' }, h('span', null, row.window[0]), h('span', null, row.window[1]))) : null),
+            h(PeriodRangeRow, { t, confirmed: !!item.confirmed, range }),
+            h(BasinCoverageTimeline, { key: JSON.stringify([row.id, row.unit, row.window, checkedAt]), dataset: id, row, t,
+              enabled: !running && hostReady && hasFetch() }),
             item.status === 'unknown' && row.status === 'review' ? h('p', { className: 'hyd-note' }, t('dataQualityLegacy')) : null,
             item.confirmed ? h('div', { className: 'hyd-note' }, t('dataAuditConfirmedHelp')) : null,
             item.confirmed ? null : usableSteps(row),
             item.confirmed ? h('details', { className: 'hyd-audit-review' },
               h('summary', null, t('dataAuditReviewDetails')),
               reviewDetails(row, reportRange, range, reportVariables)) : reviewDetails(row, reportRange, range, reportVariables),
-            basinRepairResult(row, item.confirmed ? null : range),
+            basinRepairResult(row, item.confirmed ? null : range, reportVariables),
             recheckResult(row));
         }
         var availableSteps = Array.from(new Set((props.dataset.timeUnits || []).concat(props.focus?.timeUnit || []))).filter(Boolean);
@@ -8291,23 +8641,35 @@ function modelTimeLabel(item, t) {
         var pageSize = 10;
         var pages = Math.max(1, Math.ceil(filtered.length / pageSize));
         var shown = Math.min(page, pages - 1);
-        return h('section', { className: 'hyd-job-panel' },
-          h('header', { className: 'hyd-job-progress-head' }, h('h4', null, t('jobBasinProgress')),
-            h('strong', { className: 'hyd-job-calls' }, totalText)),
-          h('progress', { max: rows.length, value: done, 'aria-label': totalText }),
-          h('p', { className: 'hyd-job-calls' }, [fillText(t('jobBasinTotals'), counts),
-            counts.cancelled ? String(counts.cancelled) + ' ' + t('jobCancelled') : '',
-            counts.interrupted ? String(counts.interrupted) + ' ' + t('jobInterrupted') : ''].filter(Boolean).join(' · ')),
+        var workerPlan = job.settings?.workerPlan;
+        var workerCount = workerPlan?.workers ?? job.result?.workers;
+        var ended = !['queued', 'running'].includes(job.status);
+        var workerText = ended && Number.isInteger(job.result?.workers)
+          ? fillText(t('jobParallelPeak'), { n: job.result.workers })
+          : !ended && Number.isInteger(workerCount)
+          ? fillText(t(workerPlan?.limit === 'manual' ? 'jobParallelConfigured' : 'jobParallelTarget'), { n: workerCount })
+            + ' · ' + fillText(t('jobParallelObserved'), { n: counts.running })
+          : counts.running ? fillText(t('jobParallelObserved'), { n: counts.running }) : null;
+        var limitText = ended ? null : job.modelRef ? t('jobParallelExternal') : workerPlan?.limit === 'memory'
+          ? t('jobParallelMemory') : workerPlan?.limit === 'cpu' ? t('jobParallelCpu')
+            : workerPlan?.limit === 'load' ? t('jobParallelLoad') : null;
+        var states = [['all', 'jobFilterAll'], ['running', 'jobRunning'], ['waiting', 'jobFilterWaiting'],
+          ['saved', 'jobDone'], ['failed', 'jobFailed'], ['cancelled', 'jobCancelled'], ['interrupted', 'jobInterrupted']];
+        return h('section', { className: 'hyd-job-panel hyd-job-basin-panel' },
+          h('div', { className: 'hyd-job-overview' },
+            h('header', { className: 'hyd-job-progress-head' },
+              h('h4', null, t('jobBasinProgress')), workerText ? h('span', { className: 'hyd-tag' }, workerText) : null),
+            h('strong', { className: 'hyd-job-total' }, totalText),
+            h('progress', { max: rows.length, value: done, 'aria-label': totalText }),
+            limitText ? h('p', { className: 'hyd-note' }, limitText) : null),
           h('div', { className: 'hyd-job-basin-filter' },
             h('input', { type: 'search', className: 'hyd-input', value: query, placeholder: t('wizardBasinQuery'),
               'aria-label': t('wizardBasinQuery'), onChange: function (event) { setQuery(event.target.value); setPage(0); } }),
-            h('select', { className: 'hyd-select', value: scope, 'aria-label': t('jobBasinView'),
-              onChange: function (event) { setScope(event.target.value); setPage(0); } },
-              [['all', 'navAll'], ['saved', 'jobDone'], ['failed', 'jobFailed'], ['running', 'jobRunning'],
-                ['waiting', 'jobPhaseWaiting'], ['cancelled', 'jobCancelled'], ['interrupted', 'jobInterrupted']].map(function (item) {
-                return h('option', { value: item[0], key: item[0] }, t(item[1]));
-              })),
-          ),
+            h('div', { className: 'hyd-subnav hyd-job-basin-states', role: 'group', 'aria-label': t('jobBasinView') },
+              states.filter(([key]) => key === 'all' || key === scope || counts[key] > 0).map(([key, label]) =>
+                h('button', { key, type: 'button', className: 'hyd-chip', 'aria-pressed': scope === key,
+                  onClick: function () { setScope(key); setPage(0); } },
+                t(label) + ' · ' + (key === 'all' ? rows.length : counts[key]))))),
           filtered.length ? jobProgressRows(t, filtered.slice(shown * pageSize, (shown + 1) * pageSize), props.onArtifact)
             : h('p', { className: 'hyd-note' }, t('jobNoBasinMatches')),
           pages > 1 ? h('div', { className: 'hyd-audit-pages', 'aria-label': t('dataAuditPage') },
@@ -8408,10 +8770,11 @@ function modelTimeLabel(item, t) {
                 jobProgressRows(t, progress)) : null,
               results,
             ) : null,
-            hasConfig ? h('section', { className: 'hyd-job-panel' },
+            hasConfig ? h('section', { className: 'hyd-job-panel hyd-job-config' },
               h('h4', null, t('jobConfiguration')),
               statusRows.length ? rateFacts(statusRows) : null,
               defaultBounds ? h('p', { className: 'hyd-note dim' }, t('jobParametersDefault')) : null,
+              h(JobParameterTable, { title: t('wizardAlgorithmParams'), values: settings.algorithmParams }),
               h(JobParameterTable, { title: t('jobParameterBounds'), values: settings.parameterRanges }),
               h(JobParameterTable, { title: t('jobParameterValues'), values: settings.parameters }),
             ) : null,
@@ -10225,7 +10588,7 @@ function modelTimeLabel(item, t) {
         return h('section', { className: 'hyd-model-section hyd-graph' + (wide ? ' is-wide' : ''),
           onKeyDown: e => { if (e.key === 'Escape') setWide(false); } },
           h('div', { className: 'hyd-sec-h' },
-            h('h3', null, t('graphModelAnalysisTitle') + ' ', h('span', { className: 'hyd-tag flag warn', title: t('modelDevHint') }, t('modelDev'))),
+            h('h3', null, t('graphModelAnalysisTitle')),
             h('div', { className: 'hyd-graph-actions' },
               h('span', { className: 'hyd-note' }, busy ? (busy === 'verify' ? t('graphVerifying') : t('graphWorking')) :
                 data ? (report.origin === 'submitted' ? t('graphSupplementTag') : '') + fillText(t('graphEquationCount'), { n: data.equations.length }) :
@@ -10445,7 +10808,7 @@ function modelTimeLabel(item, t) {
         ) : null;
         return h('section', { id: 'hyd-model-onboarding', className: 'hyd-detail hyd-model-import', 'aria-labelledby': 'hyd-model-onboarding-title' },
           h('header', { className: 'hyd-model-import-head' },
-            h('h2', { id: 'hyd-model-onboarding-title' }, t('modelImport'), ' ', h('span', { className: 'hyd-tag flag warn', title: t('modelDevHint') }, t('modelDev'))),
+            h('h2', { id: 'hyd-model-onboarding-title' }, t('modelImport')),
             h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini', disabled: !!busy, onClick: props.onClose }, t('btnCancel')),
           ),
           h('ol', { className: 'hyd-model-import-steps' }, ['modelImportFiles', 'modelImportReview', 'modelImportConfirm'].map(function (key, index) {
@@ -10453,7 +10816,6 @@ function modelTimeLabel(item, t) {
               h('span', { className: 'hyd-model-step-no', 'aria-hidden': true }, index < step ? '✓' : String(index + 1)), t(key),
             );
           })),
-          h('p', { className: 'hyd-model-import-notice warn' }, t('modelDevHint')),
           props.hostOutdated ? h('p', { className: 'hyd-model-import-notice warn', role: 'alert' }, t('modelImportHostOutdated')) : null,
           step === 0
             ? h(Frag, null,
@@ -10722,7 +11084,6 @@ function modelTimeLabel(item, t) {
                 h('div', { className: 'hyd-model-list-head' },
                   h('h2', null, t('modelListTitle')),
                   h('div', { className: 'hyd-model-list-actions' },
-                    h('span', { className: 'hyd-tag flag warn', title: t('modelDevHint') }, t('modelDev')),
                     h('button', { type: 'button', className: 'hyd-btn hyd-mini accent', disabled: onboarding,
                       'aria-expanded': onboarding, 'aria-controls': 'hyd-model-onboarding',
                       onClick: function () { setOnboarding(true); } }, '＋ ' + t('modelImport'))),
@@ -10809,10 +11170,11 @@ function modelTimeLabel(item, t) {
         var [loss, setLoss] = React.useState(draft?.loss || 'NSE');
         var [algorithm, setAlgorithm] = React.useState(draft?.algorithm || 'SCE_UA');
         var [warmup, setWarmup] = React.useState(draft?.warmup ?? '');
-        var [area, setArea] = React.useState(draft?.area ?? '');
         var [river, setRiver] = React.useState(draft?.river ?? '');
         var [ranges, setRanges] = React.useState(draft?.ranges || {});
         var [advanced, setAdvanced] = React.useState(!!draft?.advanced);
+        var [algorithmInputs, setAlgorithmInputs] = React.useState(draft?.algorithmInputs || {});
+        var [force, setForce] = React.useState(draft?.force === true);
         var [busy, setBusy] = React.useState(false);
         var [error, setError] = React.useState('');
         var [basinNotice, setBasinNotice] = React.useState('');
@@ -10821,13 +11183,18 @@ function modelTimeLabel(item, t) {
         var [basinPage, setBasinPage] = React.useState(0);
         var [basinGroups, setBasinGroups] = React.useState(props.basinGroups || []);
         var [regions, setRegions] = React.useState([]);
-        var [auditFilter, setAuditFilter] = React.useState('all');
         var [basinAudit, setBasinAudit] = React.useState(null);
+        var [basinPeriods, setBasinPeriods] = React.useState(null);
+        var [preflight, setPreflight] = React.useState(null);
+        var [adjustingDates, setAdjustingDates] = React.useState(false);
+        var [dateAdjustment, setDateAdjustment] = React.useState(null);
         var [quickMode, setQuickMode] = React.useState('all');
         var [quickPercent, setQuickPercent] = React.useState('');
         var [quickRandom, setQuickRandom] = React.useState(false);
+        var [parallel, setParallel] = React.useState(draft?.parallel ?? 'auto');
         var basinFileRequest = React.useRef ? React.useRef(0) : { current: 0 };
         var selectedDataset = readyDatasets.find(function (item) { return item.id === dataset; });
+        var eventDataset = selectedDataset?.kind === 'event' || selectedDataset?.reader === 'floodevent';
         var unitOptions = calibrationSteps(base, selectedDataset);
         var timeUnit = unitOptions.includes(pickedStep) ? pickedStep : unitOptions[0];
         var modelStep = external ? base.frequency || '1D' :
@@ -10838,15 +11205,22 @@ function modelTimeLabel(item, t) {
         React.useEffect(function () { if (onlySce) setAlgorithm('SCE_UA'); }, [onlySce]);
         var stepMismatch = !!selectedDataset?.timeUnits?.length && !unitOptions.length;
         var handoffRange = !draft && focus?.dataset === dataset && focus?.timeUnit === timeUnit ? focus.range : null;
-        var [windowChoice, setWindowChoice] = React.useState(null);
-        var windowKey = JSON.stringify([dataset, timeUnit, pickedBasins.length === 1 ? pickedBasins[0] : null]);
-        var chosenAuditWindow = windowChoice?.key === windowKey ? windowChoice.window : null;
-        var hookPlan = useCalibrationPlan(dataset, base.id, base.modelRef, warmup, algorithm,
-          pickedBasins.length === 1 ? pickedBasins[0] : null, chosenAuditWindow || handoffRange, timeUnit);
+        var hookPlan = useCalibrationPlan(eventDataset ? '' : dataset, base.id, base.modelRef, warmup, algorithm,
+          pickedBasins.length === 1 ? pickedBasins[0] : null, handoffRange, timeUnit,
+          pickedBasins.length > 1 ? pickedBasins : null);
         var plan = props.plan || (hookPlan.state && hookPlan.state.dataset === dataset ? hookPlan.state : null);
         var periods = plan && plan.periods;
-        var timeRange = plan && plan.timeRange;
+        var waitingForDefaultDates = !editedPeriods && !periods?.ok && hookPlan.loading;
         var parameters = props.parameters || base.parameters || [];
+        var parameterCount = parameters.length || base.nParams || 1;
+        var algorithmFields = algorithm === 'scipy'
+          ? [['max_iterations', 'wizardAlgoMaxIterations', 500, 1, '1'], ['ftol', 'wizardAlgoFtol', 1e-6, 1e-12, 'any']]
+          : [
+            ['rep', 'wizardAlgoRep', Math.max(1000, (2 * parameterCount + 1) * 20 * 3), 1, '1'],
+            ['ngs', 'wizardAlgoNgs', 20, 2, '1'], ['kstop', 'wizardAlgoKstop', 10, 1, '1'],
+            ['peps', 'wizardAlgoPeps', 0.1, 0, 'any'], ['percento', 'wizardAlgoPercento', 0.1, 0, 'any'],
+            ['seed', 'wizardAlgoSeed', 1234, 0, '1', 4294967295],
+          ];
 
         React.useEffect(function () {
           if (!editedPeriods && periods && periods.ok) {
@@ -10856,7 +11230,7 @@ function modelTimeLabel(item, t) {
         }, [periods, editedPeriods]);
 
         React.useEffect(function () {
-          if (!dataset || props.basins) return undefined;
+          if (!dataset || eventDataset || props.basins) return undefined;
           var alive = true;
           setBasinsLoading(true);
           setBasinsError(false);
@@ -10872,31 +11246,81 @@ function modelTimeLabel(item, t) {
             .catch(function () { if (alive) setBasinsError(true); })
             .finally(function () { if (alive) setBasinsLoading(false); });
           return function () { alive = false; };
-        }, [dataset]);
+        }, [dataset, eventDataset]);
 
         var fallbackWarmup = base.warmupSteps ?? ({ '1Y': 1, '1M': 12, '1H': 8760 }[modelStep] || 365);
         var defaultWarmup = periods && periods.ok ? (periods.warmupSteps ?? periods.warmupDays) : fallbackWarmup;
         var warmupLength = Number(warmup === '' ? (defaultWarmup ?? fallbackWarmup) : warmup);
-        var requestKey = JSON.stringify([dataset, selectedDataset?.updatedAt, modelStep, timeUnit, trainPeriod, testPeriod, warmupLength]);
+        function checkKey(train, test) {
+          return JSON.stringify([dataset, selectedDataset?.updatedAt, base.id, base.modelRef, modelStep, timeUnit,
+            train, test, warmupLength]);
+        }
+        var requestKey = checkKey(trainPeriod, testPeriod);
+        var selectionKey = JSON.stringify([requestKey, pickedBasins]);
+        var activeSelection = React.useRef(selectionKey);
+        activeSelection.current = selectionKey;
         useEffectSafe(function () {
-          if (!dataset || !timeUnit || !hasFetch()) return;
+          if (!dataset || eventDataset || !timeUnit || !hasFetch()) return;
           var alive = true;
           var timer = null;
+          var wasChecking = false;
           function refresh() {
             apiPost('/calibration-data', { dataset, model: base.id, modelRef: base.modelRef, timeUnit, trainPeriod, testPeriod, warmupLength })
               .then(function (body) {
                 if (!alive) return;
                 setBasinAudit({ key: requestKey, range: body.data.range, checking: body.data.checking,
-                  requiresPetDataset: body.data.requiresPetDataset,
-                  rows: new Map(body.data.rows.map(function (row) { return [row.id, row]; })) });
-                if (body.data.checking) timer = setTimeout(refresh, 1200);
+                  requiresPetDataset: body.data.requiresPetDataset, revision: body.data.revision,
+                  rows: new Map(body.data.rows.map(function (row) { return [row.id, row]; })),
+                  checkedRows: body.data.checkedRows || [], repairedBasins: new Set(body.data.repairedBasins || []) });
+                // 只有后台还在核查时才继续轮询；核查完成后不再空转定时器。
+                wasChecking = body.data.checking === true;
+                if (wasChecking) timer = setTimeout(refresh, 1200);
               }).catch(function () {
-                if (alive) setBasinAudit({ key: requestKey, error: true });
+                if (!alive) return;
+                setBasinAudit(previous => previous?.key === requestKey && previous.rows ? previous : { key: requestKey, error: true });
+                if (wasChecking) timer = setTimeout(refresh, 1200);
               });
           }
           refresh();
           return function () { alive = false; clearTimeout(timer); };
-        }, [requestKey]);
+        }, [requestKey, eventDataset]);
+
+        var basinPeriodKey = JSON.stringify([dataset, selectedDataset?.updatedAt, timeUnit]);
+        useEffectSafe(function () {
+          if (!dataset || eventDataset || !timeUnit || !hasFetch()) return;
+          var alive = true;
+          var timer;
+          var wasChecking = false;
+          function refresh() {
+            apiGet('/dataset-audit?dataset=' + encodeURIComponent(dataset) + '&rechecks=1&view=continuous&timeUnit=' +
+              encodeURIComponent(timeUnit)).then(function (body) {
+              if (!alive) return;
+              var audits = body && body.audits;
+              if (!audits) throw new Error('audit report missing');
+              var coverage = audits.continuousCoverage;
+              if (!coverage) {
+                // 旧宿主忽略 view 参数，仍返回数据页使用的完整报告。
+                var report = audits.usability?.status === 'done' ? audits.usability.result : null;
+                var variables = report?.variables || ['precipitation', 'potential_evapotranspiration', 'streamflow'];
+                coverage = {
+                  rows: (report?.results || []).filter(row => row.unit === timeUnit),
+                  confirmed: (audits.confirmed || []).filter(entry => entry.unit === timeUnit &&
+                    variables.every(name => entry.variables.includes(name))),
+                };
+              }
+              setBasinPeriods({ key: basinPeriodKey, coverage });
+              wasChecking = audits.checking === true || audits.usability?.status === 'running';
+              if (wasChecking) timer = setTimeout(refresh, 1200);
+            }).catch(function () {
+              if (!alive) return;
+              setBasinPeriods(previous => previous?.key === basinPeriodKey && previous.coverage
+                ? previous : { key: basinPeriodKey, error: true });
+              if (wasChecking) timer = setTimeout(refresh, 1200);
+            });
+          }
+          refresh();
+          return function () { alive = false; clearTimeout(timer); };
+        }, [basinPeriodKey, eventDataset]);
 
         var selectedPreset = plan && Array.isArray(plan.presets) && plan.presets.find(function (item) { return item.preset === preset; });
         var budget = selectedPreset ? selectedPreset.budget : null;
@@ -10906,26 +11330,44 @@ function modelTimeLabel(item, t) {
         if (/^(?:basin_?id|gau?ge_?id|station_?id|流域编号)$/i.test(typedBasins[0] || '')) typedBasins.shift();
         var searchText = basinQuery.trim().toLowerCase();
         var pickedIds = new Set(pickedBasins);
-        var coverage = selectedDataset?.basinCoverage;
         var currentAudit = basinAudit?.key === requestKey ? basinAudit : null;
-        var auditPending = !currentAudit && !!timeUnit && hasFetch();
+        var currentPeriods = basinPeriods?.key === basinPeriodKey ? basinPeriods : null;
+        var continuousCoverage = currentPeriods?.coverage;
+        var continuousRows = new Map((continuousCoverage?.rows || []).map(row => [row.id, basinQuality(row)]));
+        var confirmedPeriods = new Map();
+        for (var entry of continuousCoverage?.confirmed || []) {
+          if (periodDays(entry.window) > periodDays(confirmedPeriods.get(entry.id)?.window)) confirmedPeriods.set(entry.id, entry);
+        }
         var requiresPetDataset = selectedDataset?.calibrationRequiresPetDataset || currentAudit?.requiresPetDataset;
-        var blockedPicks = pickedBasins.some(function (id) { return currentAudit?.rows?.get(id)?.status === 'blocked'; });
+        var checkedSelection = preflight?.key === requestKey ? preflight : null;
+        var checkedRows = new Map((currentAudit?.checkedRows || []).map(row => [row.id, row]));
+        if (!currentAudit?.rows || checkedSelection?.revision === currentAudit.revision) {
+          for (var [checkedId, checkedRow] of checkedSelection?.rows || []) checkedRows.set(checkedId, checkedRow);
+        }
+        var selectedChecks = pickedBasins.map(id => checkedRows.get(id)).filter(Boolean);
+        var checkedCount = selectedChecks.length;
+        var readyCount = selectedChecks.filter(row => row.status === 'ready').length;
+        var reviewCount = selectedChecks.filter(row => row.status === 'review').length;
+        var allSelectedChecked = pickedBasins.length > 0 && checkedCount === pickedBasins.length;
+        var auditRowFor = function (id) { return checkedRows.get(id) || currentAudit?.rows?.get(id); };
+        var excludedRows = selectedChecks.filter(row => row.status === 'blocked');
+        // 基线核查里已知缺输入的流域同样不能提交，不能只等预检结果。
+        var blockedPicks = pickedBasins.some(function (id) { return auditRowFor(id)?.status === 'blocked'; });
+        var attentionBasins = pickedBasins.filter(function (id) {
+          var status = auditRowFor(id)?.status;
+          return status === 'review' || status === 'blocked' || currentAudit?.repairedBasins?.has(id);
+        });
         var basinRegion = basinGroups.find(function (group) { return basinRegionFields.has(group.field); });
         var regionIds = basinRegion && regions.length ? new Set(basinRegion.options.flatMap(function (option) {
           return regions.includes(option.value) ? option.ids : [];
         })) : null;
-        var catalogRows = basins.map(function (id) {
-          var span = coverage && Object.hasOwn(coverage, id) ? coverage[id] : undefined;
-          var dates = span && [span.start, span.end];
-          var days = dates ? periodDays(dates) : 0;
-          return { id: id, dates: days > 0 ? dates : null, unavailable: span === null, audit: currentAudit?.rows?.get(id) };
+        var regionLabels = new Map(basinRegion?.options.flatMap(option => option.ids.map(id => [id, option.label])) || []);
+        var matchingBasins = basins.filter(function (id) {
+          return id.toLowerCase().includes(searchText) && (!regionIds || regionIds.has(id));
+        }).sort(function (a, b) { return basinIdOrder.compare(a, b) || a.localeCompare(b); });
+        var selectableBasins = requiresPetDataset ? [] : matchingBasins.filter(function (id) {
+          return auditRowFor(id)?.status !== 'blocked';
         });
-        var matchingBasins = catalogRows.filter(function (row) {
-          return row.id.toLowerCase().includes(searchText) && (!regionIds || regionIds.has(row.id)) &&
-            (auditFilter === 'all' || (!auditPending && (row.audit?.status || 'unknown') === auditFilter));
-        }).sort(function (a, b) { return basinIdOrder.compare(a.id, b.id) || a.id.localeCompare(b.id); });
-        var selectableBasins = requiresPetDataset ? [] : matchingBasins.filter(function (row) { return row.audit?.status !== 'blocked'; });
         var percent = quickMode === 'all' ? 100 : quickMode === 'half' ? 50 : Number(quickPercent);
         var validPercent = percent > 0 && percent <= 100;
         var quickCount = validPercent && selectableBasins.length ? Math.max(1, Math.round(selectableBasins.length * (percent / 100))) : 0;
@@ -10948,7 +11390,6 @@ function modelTimeLabel(item, t) {
           setBasinPage(0);
           setBasinGroups([]);
           setRegions([]);
-          setAuditFilter('all');
           setBasinAudit(null);
           setQuickMode('all');
           setQuickPercent('');
@@ -10962,11 +11403,13 @@ function modelTimeLabel(item, t) {
           setBasinNotice('');
         }
 
-        function reviewBasin(row) {
-          props.onReview({ dataset, basinId: row.id, timeUnit, range: currentAudit?.range || row.dates || selectedDataset?.timeRange,
+        function reviewBasin(id) {
+          var span = selectedDataset?.basinCoverage?.[id];
+          props.onReview({ dataset, basinId: id, timeUnit,
+            range: currentAudit?.range || (span ? [span.start, span.end] : selectedDataset?.timeRange),
             draft: { model: base.id, modelRef: base.modelRef, basins: pickedBasins, trainPeriod, testPeriod,
               preset, loss, algorithm, warmup: warmup === '' && warmupLength === fallbackWarmup ? '' : String(warmupLength),
-              area, river, ranges, advanced } });
+              river, ranges, advanced, parallel, algorithmInputs, force } });
         }
 
         function toggleBasin(id) {
@@ -10990,7 +11433,7 @@ function modelTimeLabel(item, t) {
 
         function applyQuickPick(random) {
           if (!catalogComplete || !quickCount || busy) return;
-          var ids = selectableBasins.map(function (row) { return row.id; });
+          var ids = selectableBasins.slice();
           if (random && quickCount < ids.length) {
             // 只打乱要选的前缀，每个流域最多进入一次。
             for (var index = 0; index < quickCount; index += 1) {
@@ -11011,10 +11454,6 @@ function modelTimeLabel(item, t) {
         function addBasins() {
           if (!typedBasins.length) return;
           if (requiresPetDataset) { setBasinNotice(t('dataCalibrationPetSource')); return; }
-          if (typedBasins.some(function (id) { return currentAudit?.rows?.get(id)?.status === 'blocked'; })) {
-            setBasinNotice(t('wizardDataBlockedSelection'));
-            return;
-          }
           if (catalogComplete) {
             var catalogIds = new Set(basins);
             var missing = typedBasins.filter(function (id) { return !catalogIds.has(id); });
@@ -11045,7 +11484,13 @@ function modelTimeLabel(item, t) {
         function basinRegionControl() {
           return h('div', { className: 'hyd-rate-field' },
             h('span', null, t(basinRegion?.field === 'huc_02' ? 'wizardBasinRegionHuc2' : 'wizardBasinRegion')),
-            basinRegion ? h('details', { className: 'hyd-rate-region' },
+            h('details', { className: 'hyd-rate-region', onKeyDown: function (event) {
+              if (event.key !== 'Escape' || !event.currentTarget.open) return;
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector('summary')?.focus();
+            } },
               h('summary', null, regions.length ? fillText(t('wizardBasinSelectedRegions'), { n: regions.length }) : t('wizardBasinAllRegions')),
               h('div', { className: 'hyd-rate-region-options' }, basinRegion.options.map(function (option) {
                 return h('label', { key: option.value },
@@ -11055,7 +11500,7 @@ function modelTimeLabel(item, t) {
                   h('span', { className: 'hyd-rate-region-count' }, option.ids.length),
                 );
               })),
-            ) : h('span', { className: 'hyd-note dim' }, t('wizardBasinNoRegions')),
+            ),
           );
         }
 
@@ -11112,29 +11557,35 @@ function modelTimeLabel(item, t) {
                 h('thead', null, h('tr', null,
                   h('th', { scope: 'col', 'aria-label': t('wizardBasinSelect') }),
                   h('th', { scope: 'col' }, t('wizardBasinNumber')),
-                  h('th', { scope: 'col' }, t('wizardObservations')),
-                  timeUnit ? h('th', { scope: 'col' }, t('wizardBasinAudit')) : null,
+                  basinRegion ? h('th', { scope: 'col' }, t('wizardBasinRegion')) : null,
+                  h('th', { scope: 'col' }, t('dataQualityLongest')),
+                  h('th', { scope: 'col' }, t('wizardBasinAudit')),
                 )),
-                h('tbody', null, matches.map(function (row) {
-                  var checked = pickedIds.has(row.id);
-                  var audit = row.audit;
-                  var status = requiresPetDataset ? 'blocked' : audit?.status || 'unknown';
-                  return h('tr', { key: row.id, 'data-selected': checked ? 'true' : undefined },
-                    h('td', null, h('input', { type: 'checkbox', checked: checked, disabled: status === 'blocked' && !checked,
-                      'aria-label': t('wizardBasinSelect') + ' ' + row.id, onChange: function () { toggleBasin(row.id); } })),
-                    h('th', { scope: 'row', className: 'hyd-mono' }, row.id),
-                    h('td', { className: 'hyd-rate-catalog-period' }, row.dates ? periodText(row.dates)
-                      : t(row.unavailable ? 'wizardBasinNoSpan' : 'wizardBasinUnknownSpan')),
-                    timeUnit ? h('td', null,
-                      h('span', { className: 'hyd-tag ' + (auditStatusTone[status] || 'flag plain') }, t('wizardData_' + status)),
-                      audit?.verifiedWindow ? h('div', { className: 'hyd-note' },
-                        t('wizardConfirmedPeriods') + ' · ' + periodText(audit.verifiedWindow)) : null,
-                      audit?.missing?.length ? h('div', { className: 'hyd-note' }, audit.missing.map(function (variable) {
-                        return auditVariables[variable] ? t(auditVariables[variable]) : variable;
-                      }).join(' · ')) : null,
-                      props.onReview && status !== 'ready' && !requiresPetDataset ? h('div', null, h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini',
-                        disabled: busy, onClick: function () { reviewBasin(row); } }, t('wizardDataReviewAction'))) : null,
-                    ) : null,
+                h('tbody', null, matches.map(function (id) {
+                  var checked = pickedIds.has(id);
+                  var item = continuousRows.get(id);
+                  var confirmed = confirmedPeriods.get(id);
+                  var range = item ? withConfirmedBasinQuality(item, confirmed).range : confirmed?.window;
+                  return h('tr', { key: id, 'data-selected': checked ? 'true' : undefined },
+                    h('td', null, h('input', { type: 'checkbox', checked: checked, disabled: requiresPetDataset && !checked,
+                      'aria-label': t('wizardBasinSelect') + ' ' + id, onChange: function () { toggleBasin(id); } })),
+                    h('th', { scope: 'row', className: 'hyd-mono' }, id),
+                    basinRegion ? h('td', null, regionLabels.get(id) || '—') : null,
+                    h('td', null, range ? periodText(range) : h('span', { className: 'hyd-note' },
+                      t(item ? 'wizardContinuousPeriodUnknown' : continuousCoverage ? 'wizardNoContinuousPeriod' :
+                        currentPeriods?.error ? 'wizardContinuousReadError' :
+                          timeUnit && hasFetch() ? 'wizardContinuousLoading' : 'wizardContinuousPeriodUnknown'))),
+                    h('td', null, (function () {
+                      var auditRow = auditRowFor(id);
+                      if (!auditRow) return null;
+                      var status = auditRow.status;
+                      if (status !== 'ready' && status !== 'review' && status !== 'blocked') return null;
+                      return h(Frag, null,
+                        h('span', { className: 'hyd-tag ' + auditStatusTone[status] }, t('wizardData_' + status)),
+                        auditRow.verifiedWindow ? h('div', { className: 'hyd-note' },
+                          t('wizardConfirmedPeriods') + ' · ' + periodText(auditRow.verifiedWindow)) : null,
+                        status === 'review' || status === 'blocked' ? basinReviewButton(id) : null);
+                    })()),
                   );
                 })),
               ),
@@ -11156,6 +11607,11 @@ function modelTimeLabel(item, t) {
               ) : null,
             ),
           );
+        }
+
+        function basinReviewButton(id) {
+          return props.onReview && !requiresPetDataset ? h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini',
+            disabled: busy, onClick: function () { reviewBasin(id); } }, t('wizardDataReviewAction')) : null;
         }
 
         function datePair(label, hint, values, update) {
@@ -11185,11 +11641,119 @@ function modelTimeLabel(item, t) {
           });
         }
 
+        function basinCheckReason(row) {
+          var names = function (variable) { return auditVariables[variable] ? t(auditVariables[variable]) : variable; };
+          if (row.reason === 'missing-basin-step') return t('wizardCoverageUnitMissing');
+          if (row.reason === 'variables') return t('wizardCoverageMissing') + ' · ' + (row.missingVariables || []).map(names).join('、');
+          if (row.reason === 'read') return t('wizardCoverageRead') + (row.message ? ' · ' + row.message : '');
+          if (row.reason === 'time-grid') return t('wizardCoverageGrid');
+          return (row.phaseChecks || []).filter(check => check.status === 'insufficient' || check.status === 'blocked').map(function (check) {
+            var phase = t('wizardPhase_' + check.phase) + '（' + periodText(check.window) + '） · ';
+            if (check.reason === 'too-few-steps') {
+              return phase + fillText(t('wizardCoverageTooFew'), { actual: check.usableSteps, required: check.minimumSteps });
+            }
+            var issues = (check.edges || []).map(function (edge) {
+              var side = edge.missingStart && edge.missingEnd ? 'wizardCoverageBoth' :
+                edge.missingStart ? 'wizardCoverageFirst' : 'wizardCoverageLast';
+              return fillText(t('wizardCoverageGap'), { variable: names(edge.variable), side: t(side) }) +
+                (edge.start && edge.end ? '（' + periodText([edge.start, edge.end]) + '）' : '');
+            });
+            return phase +
+              (issues.length ? issues.join('；') : t(check.reason === 'time-grid' ? 'wizardCoverageGrid' : 'wizardCoverageEmpty'));
+          }).join('；') || t('wizardCoverageEmpty');
+        }
+
+        async function checkPickedBasins(payload) {
+          setPreflight(function (previous) {
+            return { key: requestKey, pending: true, revision: previous?.revision,
+              rows: previous?.key === requestKey ? previous.rows : new Map() };
+          });
+          try {
+            var reply = await apiPost('/calibration-preflight', payload);
+            setPreflight(function (previous) {
+              if (previous?.key !== requestKey) return previous;
+              var rows = new Map(previous.revision === reply.data.revision ? previous.rows : []);
+              for (var row of reply.data.rows) rows.set(row.id, row);
+              return { key: requestKey, revision: reply.data.revision, rows };
+            });
+            return reply.data;
+          } catch (failure) {
+            setPreflight(function (previous) {
+              return previous?.key === requestKey ? { ...previous, pending: false, error: errorText(failure) } : previous;
+            });
+            throw failure;
+          }
+        }
+
+        function removeIneligibleBasins() {
+          var excludedIds = new Set(excludedRows.map(row => row.id));
+          setEditedPeriods(true);
+          setPickedBasins(function (previous) { return previous.filter(id => !excludedIds.has(id)); });
+          setError('');
+        }
+
+        function applyDateSuggestion(suggestion) {
+          var key = checkKey(suggestion.trainPeriod, suggestion.testPeriod);
+          setEditedPeriods(true);
+          setTrainPeriod(suggestion.trainPeriod);
+          setTestPeriod(suggestion.testPeriod);
+          setPickedBasins(suggestion.eligible);
+          setPreflight({ key, revision: suggestion.revision, rows: new Map(suggestion.rows.map(row => [row.id, row])) });
+          setDateAdjustment({ key: JSON.stringify([key, suggestion.eligible]), message: suggestion.excluded.length
+            ? fillText(t('wizardAdjustSubsetDone'), { kept: suggestion.eligible.length }) : t('wizardAdjustDatesDone') });
+        }
+
+        async function adjustDatesForBasins() {
+          if (busy || adjustingDates || checkedSelection?.pending) return;
+          setAdjustingDates(true);
+          setDateAdjustment(null);
+          setError('');
+          var payload = { dataset, basins: pickedBasins, model: base.id, modelRef: base.modelRef,
+            timeUnit, trainPeriod, testPeriod, warmupLength, suggestSubset: true };
+          try {
+            var reply = await apiPost('/calibration-preflight', payload);
+            if (activeSelection.current !== selectionKey) return;
+            var suggestion = reply.data.dateSuggestion;
+            if (!suggestion) {
+              setDateAdjustment({ key: selectionKey, message: t('wizardAdjustDatesUnavailable'), failed: true });
+            } else if (suggestion.excluded.length) {
+              setDateAdjustment({ key: selectionKey, suggestion });
+            } else {
+              applyDateSuggestion(suggestion);
+            }
+          } catch (failure) {
+            if (activeSelection.current === selectionKey) {
+              setDateAdjustment({ key: selectionKey, message: errorText(failure), failed: true });
+            }
+          } finally {
+            setAdjustingDates(false);
+          }
+        }
+
+        function dateSuggestionPreview(suggestion) {
+          return h('section', { className: 'hyd-rate-preflight-issues', 'aria-label': t('wizardAdjustDates') },
+            h('strong', null, fillText(t('wizardAdjustSubsetTitle'), { kept: suggestion.eligible.length, total: pickedBasins.length })),
+            rateFacts([
+              [t('wizardTrain'), periodText(suggestion.trainPeriod)],
+              [t('wizardTest'), periodText(suggestion.testPeriod)],
+            ]),
+            h('strong', null, t('wizardAdjustSubsetRemoved')),
+            h('ul', null, suggestion.excluded.map(row => h('li', { key: row.id },
+              h('strong', { className: 'hyd-mono' }, row.id),
+              h('div', { className: 'hyd-note' }, basinCheckReason(row))))),
+            h('div', { className: 'hyd-rate-preflight-head' },
+              h('button', { className: 'hyd-btn accent', type: 'button', disabled: busy || checkedSelection?.pending,
+                onClick: function () { applyDateSuggestion(suggestion); } }, t('wizardAdjustSubsetConfirm')),
+              h('button', { className: 'hyd-btn ghost', type: 'button',
+                onClick: function () { setDateAdjustment(null); } }, t('btnCancel'))));
+        }
+
         async function submit(event) {
           event.preventDefault();
-          if (busy) return;
+          if (busy || adjustingDates || waitingForDefaultDates) return;
           setError('');
           if (!selectedDataset) { setError(t('wizardNoDataset')); return; }
+          if (eventDataset) { setError(t('wizardEventCalibrationPending')); return; }
           if (requiresPetDataset) { setError(t('dataCalibrationPetSource')); return; }
           if (!pickedBasins.length) { setError(t('wizardSubmitNeedsBasin')); return; }
           if (stepMismatch || blockedPicks) { setError(t(stepMismatch ? 'wizardDataStepMismatch' : 'wizardDataBlockedSelection')); return; }
@@ -11202,9 +11766,8 @@ function modelTimeLabel(item, t) {
             setError(calendarStep ? t('wizardCalPeriods') : t('wizardDatesInvalid')); return;
           }
           if ((warmup !== '' && (!Number.isSafeInteger(Number(warmup)) || Number(warmup) < (onlySce ? 0 : 30))) ||
-              (area !== '' && !(Number.isFinite(Number(area)) && Number(area) > 0)) ||
               (river !== '' && !(Number.isFinite(Number(river)) && Number(river) > 0)) ||
-              (dhf && (!area || !river))) {
+              (dhf && !river)) {
             setError(t('wizardNumericInvalid')); return;
           }
           var payload = {
@@ -11212,10 +11775,31 @@ function modelTimeLabel(item, t) {
             testPeriod: testPeriod, preset: preset, loss: loss, algorithm: algorithm,
           };
           if (external) payload.modelRef = base.modelRef;
+          if (!external && pickedBasins.length > 1 && parallel !== 'auto') payload.parallel = parallel;
           if (timeUnit) payload.timeUnit = timeUnit;
           if (warmup !== '' || warmupLength !== fallbackWarmup) payload.warmupLength = warmupLength;
-          if (area !== '') payload.basinArea = Number(area);
           if (river !== '') payload.mainRiverLength = Number(river);
+          if (force) payload.force = true;
+          if (preset === 'custom') {
+            payload.algorithmParams = {};
+            for (var [key, label, fallback, minimum, step, maximum] of algorithmFields) {
+              var raw = algorithmInputs[key];
+              var value = raw === undefined || raw === '' ? fallback : Number(raw);
+              if (!Number.isFinite(value) || value < minimum || (maximum !== undefined && value > maximum) ||
+                  (step === '1' && !Number.isSafeInteger(value))) {
+                setError(t('wizardAlgorithmParamsInvalid') + ' ' + t(label));
+                return;
+              }
+              payload.algorithmParams[key] = value;
+            }
+            if (algorithm === 'SCE_UA') {
+              var requiredEvaluations = (2 * parameterCount + 1) * payload.algorithmParams.ngs;
+              if (payload.algorithmParams.rep < requiredEvaluations) {
+                setError(fillText(t('wizardSceBudgetLow'), { n: requiredEvaluations }));
+                return;
+              }
+            }
+          }
           var overrides = [];
           for (var param of parameters) {
             var pair = ranges[param.name];
@@ -11235,6 +11819,13 @@ function modelTimeLabel(item, t) {
           if (overrides.length) payload.paramRanges = Object.fromEntries(overrides);
           setBusy(true);
           try {
+            if (hasFetch()) {
+              var checked = await checkPickedBasins(payload);
+              if (checked.excluded.length || activeSelection.current !== selectionKey) {
+                setBusy(false);
+                return;
+              }
+            }
             await props.onSubmit(payload);
             props.onClose();
           } catch (failure) {
@@ -11264,7 +11855,16 @@ function modelTimeLabel(item, t) {
                     rateField(t('wizardPickDataset'), h('select', { className: 'hyd-select', value: dataset, onChange: chooseDataset },
                       !selectedDataset ? h('option', { value: dataset, disabled: true }, t('wizardNoDataset')) : null,
                       readyDatasets.map(function (item) { return h('option', { key: item.id, value: item.id }, item.name || item.id); }))),
-                    dataset ? h('div', { className: 'hyd-rate-search' },
+                    timeUnit ? rateField(t('fieldStep'), h('select', { className: 'hyd-select', value: timeUnit,
+                      onChange: function (event) { setPickedStep(event.target.value); setBasinPage(0); } },
+                      unitOptions.map(function (unit) { return h('option', { key: unit, value: unit }, unit); }))) : null,
+                  ) : h('span', { className: 'hyd-note' }, t('wizardNoDataset')),
+                  eventDataset ? h('p', { className: 'hyd-audit-notice', role: 'status' }, t('wizardEventCalibrationPending'))
+                    : dataset ? h(Frag, null,
+                    !timeUnit && selectedDataset ? h('p', { className: 'hyd-note' },
+                      t(stepMismatch ? 'wizardDataStepMismatch' : 'wizardDataNoStep')) : null,
+                    requiresPetDataset ? h('p', { className: 'hyd-audit-notice', role: 'status' }, t('dataCalibrationPetSource')) : null,
+                    h('div', { className: 'hyd-rate-catalog-tools' },
                       rateField(t('wizardPickBasin'), h('input', { type: 'search', value: basinQuery, className: 'hyd-input',
                         placeholder: t('wizardBasinQuery'), onChange: function (event) {
                           setBasinQuery(event.target.value);
@@ -11272,31 +11872,11 @@ function modelTimeLabel(item, t) {
                           setBasinPage(0);
                         },
                         onKeyDown: function (event) { if (event.key === 'Enter') event.preventDefault(); } })),
-                    ) : null,
-                  ) : h('span', { className: 'hyd-note' }, t('wizardNoDataset')),
-                  dataset ? h(Frag, null,
-                    timeUnit ? rateField(t('fieldStep'), h('select', { className: 'hyd-select', value: timeUnit,
-                      onChange: function (event) { setPickedStep(event.target.value); setBasinPage(0); setAuditFilter('all'); } },
-                      unitOptions.map(function (unit) { return h('option', { key: unit, value: unit }, unit); })))
-                      : selectedDataset ? h('p', { className: 'hyd-note' }, t(stepMismatch ? 'wizardDataStepMismatch' : 'wizardDataNoStep')) : null,
-                    requiresPetDataset ? h('p', { className: 'hyd-audit-notice', role: 'status' }, t('dataCalibrationPetSource'))
-                    : timeUnit ? h('p', { className: 'hyd-note', role: 'status' }, t(currentAudit?.error ? 'wizardDataUnavailable' :
-                      auditPending || currentAudit?.checking ? 'wizardDataChecking' : 'wizardDataPeriod'),
-                      currentAudit?.range ? ' · ' + periodText(currentAudit.range) : '') : null,
+                      basinRegion && !basinsLoading && !basinsError ? basinRegionControl() : null),
                     h('div', { className: 'hyd-rate-basin-meta' },
                       h('strong', null, pickedLabel),
                       pickedBasins.length > 1 ? h('span', null, t('wizardMaxBasins')) : null,
                     ),
-                    !basinsLoading && !basinsError && basins.length ? h('div', { className: 'hyd-rate-catalog-tools' },
-                      basinRegionControl(),
-                      timeUnit && !requiresPetDataset ? rateField(t('wizardBasinAuditFilter'), h('select', { className: 'hyd-select', value: auditFilter, disabled: auditPending,
-                        onChange: function (event) { setAuditFilter(event.target.value); setBasinPage(0); } },
-                        h('option', { value: 'all' }, t(auditPending ? 'wizardBasinAuditLoading' : 'wizardBasinAnyAudit')),
-                        ['ready', 'review', 'blocked', 'unknown'].map(function (status) {
-                          return h('option', { key: status, value: status }, t('wizardData_' + status));
-                        }),
-                      )) : null,
-                    ) : null,
                     !basinsLoading && !basinsError && catalogComplete && basins.length ? quickSelection() : null,
                     pickedBasins.length ? h('div', { className: 'hyd-rate-basin-actions' },
                       h('button', { type: 'button', className: 'hyd-btn ghost', onClick: function () {
@@ -11328,38 +11908,82 @@ function modelTimeLabel(item, t) {
                       })),
                     ) : null,
                   ) : null,
-                  dhf || base.basinAreaRequired ? h('div', { className: 'hyd-rate-pair' },
-                    rateNumber(t('wizardArea'), area, setArea),
-                    dhf ? rateNumber(t('wizardRiver'), river, setRiver) : null,
-                  ) : null,
-                  (dhf || base.basinAreaRequired) && pickedBasins.length > 1 ? h('span', { className: 'hyd-note' }, t('wizardSharedGeometry')) : null,
+                  dhf || base.basinAreaRequired ? h('p', { className: 'hyd-note' }, t('wizardDatasetArea')) : null,
+                  dhf ? rateNumber(t('wizardRiver'), river, setRiver) : null,
+                  dhf && pickedBasins.length > 1 ? h('span', { className: 'hyd-note' }, t('wizardSharedGeometry')) : null,
                 ),
               ),
               h('section', { className: 'hyd-rate-card' },
                 h('h3', null, t('wizardPeriods')),
-                  pickedBasins.length === 1 && plan?.basin === pickedBasins[0] && plan.auditWindows?.length
-                    ? rateField(t('wizardConfirmedPeriods'), h('select', { className: 'hyd-select',
-                      value: chosenAuditWindow ? chosenAuditWindow.join('/') : '',
-                      onChange: function (event) {
-                        var window = plan.auditWindows.find(item => item.join('/') === event.target.value);
-                        setWindowChoice(window ? { key: windowKey, window } : null);
-                        setEditedPeriods(false);
-                      } },
-                      h('option', { value: '' }, t('wizardConfirmedAuto')),
-                      plan.auditWindows.map(window => h('option', { key: window.join('/'), value: window.join('/') }, periodText(window))))) : null,
                 h('div', { className: 'hyd-rate-fields' },
-                  timeRange ? h('p', { className: 'hyd-rate-coverage' }, fillText(t('wizardCoverage'), timeRange))
-                    : dataset && !plan ? h('span', { className: 'hyd-note dim', role: 'status' }, t(hookPlan.loading ? 'wizardCheckingPlan' : 'wizardPeriodsNever'))
-                      : null,
+                  dataset && !eventDataset && !editedPeriods && !plan ? h('span', { className: 'hyd-note dim', role: 'status' },
+                    t(hookPlan.loading ? 'wizardCheckingPlan' : 'wizardPeriodsNever')) : null,
                   periods && periods.ok === false ? h('span', { className: 'hyd-note dim' }, periods.reason || t('wizardPeriodsNever')) : null,
+                  pickedBasins.length > 1 ? h('p', { className: 'hyd-note' }, t('wizardSharedPeriods')) : null,
                   h('div', { className: 'hyd-rate-periods' },
                     datePair(t('wizardTrain'), calendarStep ? modelStep === '1Y' ? t('wizardCalTrainYear') : t('wizardCalTrainMonth') : t('wizardTrainHint'), trainPeriod, setTrainPeriod),
                     datePair(t('wizardTest'), calendarStep ? t('wizardCalTest') : t('wizardTestHint'), testPeriod, setTestPeriod),
                   ),
                   h('div', { className: 'hyd-rate-warmup' },
                     rateNumber(t('wizardWarmup') + ' · ' + modelStep, warmup, setWarmup, defaultWarmup, onlySce ? 0 : 30, '1'),
-                    h('span', { className: 'hyd-note dim' }, t('wizardWarmupHelp'), timeUnit && timeUnit.toUpperCase() !== modelStep ? fillText(t('wizardCalAggregate'), { from: timeUnit, to: modelStep }) : null),
+                    h('button', { type: 'button', className: 'hyd-btn hyd-rate-check-btn', disabled: !pickedBasins.length ||
+                      !timeUnit || eventDataset || requiresPetDataset || busy || adjustingDates || checkedSelection?.pending ||
+                      waitingForDefaultDates || !trainPeriod.every(Boolean) || !testPeriod.every(Boolean),
+                      onClick: function () {
+                        setError('');
+                        void checkPickedBasins({ dataset, basins: pickedBasins, model: base.id, modelRef: base.modelRef,
+                          timeUnit, trainPeriod, testPeriod, warmupLength, refresh: allSelectedChecked }).catch(function () {});
+                      } }, t(allSelectedChecked ? 'wizardRecheckSelected' : 'wizardCheckSelected')),
+                    !pickedBasins.length && !eventDataset && !requiresPetDataset ? h('span', { className: 'hyd-note' }, t('wizardCheckNeedsBasins')) : null,
                   ),
+                  h('span', { className: 'hyd-note dim' }, t('wizardWarmupHelp'),
+                    timeUnit && timeUnit.toUpperCase() !== modelStep ? fillText(t('wizardCalAggregate'), { from: timeUnit, to: modelStep }) : null),
+                  pickedBasins.length && !requiresPetDataset ? h('p', { className: 'hyd-note' }, t('wizardCalibrationInputs')) : null,
+                  pickedBasins.length && !eventDataset && !requiresPetDataset ? h('div', { className: 'hyd-rate-preflight-head', role: 'status' },
+                    checkedSelection?.pending ? h('span', { className: 'hyd-note' }, t('wizardCheckingSelected'))
+                      : checkedCount ? h(Frag, null,
+                        h('strong', null, fillText(t('wizardCheckedSelected'), { done: checkedCount, total: pickedBasins.length })),
+                        readyCount ? h('span', { className: 'hyd-tag ok' }, fillText(t('wizardCheckedReady'), { n: readyCount })) : null,
+                        reviewCount ? h('span', { className: 'hyd-tag warn' }, fillText(t('wizardCheckedReview'), { n: reviewCount })) : null)
+                        : h('span', { className: 'hyd-note' },
+                          t(currentAudit?.error ? 'wizardDataUnavailable' : 'wizardCheckPendingSelected'))) : null,
+                  checkedSelection?.error ? h('p', { className: 'hyd-rate-error', role: 'alert' }, checkedSelection.error) : null,
+                  adjustingDates ? h('p', { className: 'hyd-note', role: 'status' }, t('wizardAdjustDatesWorking'))
+                    : dateAdjustment?.key === selectionKey && dateAdjustment.message ? h('p', {
+                      className: dateAdjustment.failed ? 'hyd-rate-error' : 'hyd-note', role: dateAdjustment.failed ? 'alert' : 'status',
+                    }, dateAdjustment.message) : null,
+                  dateAdjustment?.key === selectionKey && dateAdjustment.suggestion
+                    ? dateSuggestionPreview(dateAdjustment.suggestion) : null,
+                  excludedRows.length ? h('div', { className: 'hyd-rate-preflight-issues' },
+                    h('div', { className: 'hyd-rate-preflight-head' },
+                      h('strong', null, fillText(t('wizardSelectionIssues'), { n: excludedRows.length })),
+                      h('button', { type: 'button', className: 'hyd-btn accent', disabled: busy || adjustingDates || checkedSelection?.pending,
+                        onClick: adjustDatesForBasins }, t('wizardAdjustDates')),
+                      h('button', { type: 'button', className: 'hyd-btn ghost', disabled: busy || adjustingDates || checkedSelection?.pending,
+                        onClick: removeIneligibleBasins }, fillText(t('wizardRemoveIneligible'), { n: excludedRows.length }))),
+                    h('ul', null, excludedRows.map(row => h('li', { key: row.id },
+                      h('div', { className: 'hyd-rate-preflight-head' },
+                        h('strong', { className: 'hyd-mono' }, row.id), basinReviewButton(row.id)),
+                      h('div', { className: 'hyd-note' }, basinCheckReason(row)),
+                      currentAudit?.repairedBasins?.has(row.id) ? h('div', { className: 'hyd-note' }, t('wizardRepairArtifactOnly')) : null)))) : null,
+                  attentionBasins.length ? h('details', { className: 'hyd-rate-preflight-issues' },
+                    h('summary', null, fillText(t('wizardAttentionBasins'), { n: attentionBasins.length })),
+                    h('ul', null, attentionBasins.map(function (id) {
+                      var audit = currentAudit?.rows?.get(id);
+                      var status = (checkedRows.get(id) || audit)?.status;
+                      return h('li', { key: id },
+                        h('div', { className: 'hyd-rate-preflight-head' },
+                          h('strong', { className: 'hyd-mono' }, id),
+                          status === 'review' || status === 'blocked' ? h('span', { className: 'hyd-tag ' + auditStatusTone[status] },
+                            t('wizardData_' + status)) : null,
+                          basinReviewButton(id)),
+                        audit?.verifiedWindow ? h('div', { className: 'hyd-note' },
+                          t('wizardConfirmedPeriods') + ' · ' + periodText(audit.verifiedWindow)) : null,
+                        audit?.missing?.length && status === 'blocked' ? h('div', { className: 'hyd-note' }, basinCheckReason({
+                          reason: 'variables', missingVariables: audit.missing,
+                        })) : null,
+                        currentAudit?.repairedBasins?.has(id) ? h('div', { className: 'hyd-note' }, t('wizardRepairArtifactOnly')) : null);
+                    }))) : null,
                 ),
               ),
               h('section', { className: 'hyd-rate-card' },
@@ -11370,10 +11994,17 @@ function modelTimeLabel(item, t) {
                     return h('button', { type: 'button', key: key, className: 'hyd-rate-preset', 'aria-pressed': preset === key,
                       onClick: function () { setPreset(key); } }, h('b', null, t(name + 'Name')), h('span', null, t(name + 'Detail')));
                   })),
+                  !external && pickedBasins.length > 1 ? h(Frag, null,
+                    rateField(t('jobParallelSetting'), h('select', { className: 'hyd-select', value: parallel,
+                      onChange: function (event) { setParallel(event.target.value === 'auto' ? 'auto' : Number(event.target.value)); } },
+                      h('option', { value: 'auto' }, t('jobParallelAuto')), h('option', { value: 1 }, t('jobParallelSerial')),
+                      [2, 3, 4, 5, 6, 7, 8].map(count => h('option', { key: count, value: count }, count)))),
+                    h('p', { className: 'hyd-note' }, t(parallel === 'auto' ? 'jobParallelAutoHint' : 'jobParallelHint'))) : null,
                   h('div', { className: 'hyd-rate-options' },
-                    h('button', { type: 'button', className: 'hyd-btn ghost hyd-mini', 'aria-expanded': advanced,
-                      onClick: function () { setAdvanced(!advanced); } }, t('wizardAdvanced')),
-                    advanced ? h('div', { className: 'hyd-rate-fields' },
+                    h('button', { type: 'button', className: 'hyd-rate-advanced-toggle', 'aria-expanded': advanced,
+                      onClick: function () { setAdvanced(!advanced); } }, t('wizardAdvanced'),
+                      h('span', { 'aria-hidden': true }, advanced ? '−' : '+')),
+                    advanced ? h('div', { className: 'hyd-rate-fields hyd-rate-options-body' },
                       h('div', { className: 'hyd-rate-pair' },
                         rateField(t('wizardLoss'), h('select', { className: 'hyd-select', value: loss,
                           onChange: function (event) { setLoss(event.target.value); } }, LOSS_CHOICES.map(function (item) {
@@ -11384,7 +12015,23 @@ function modelTimeLabel(item, t) {
                             return !onlySce || item.id === 'SCE_UA';
                           }).map(function (item) { return h('option', { key: item.id, value: item.id }, t(item.label)); }))),
                       ),
-                      !dhf && !base.basinAreaRequired ? rateNumber(t('wizardArea'), area, setArea) : null,
+                      h('label', { className: 'hyd-rate-option-check' },
+                        h('input', { type: 'checkbox', checked: preset === 'custom',
+                          onChange: function (event) { setPreset(event.target.checked ? 'custom' : 'fast'); } }),
+                        t('wizardAlgorithmParams')),
+                      preset === 'custom' ? h('div', { className: 'hyd-rate-fields' },
+                        h('p', { className: 'hyd-note' }, t('wizardAlgorithmParamsHint')),
+                        h('div', { className: 'hyd-rate-pair' }, algorithmFields.map(function ([key, label, fallback, minimum, step]) {
+                          return rateNumber(t(label) + ' · ' + key, algorithmInputs[key] ?? '', function (value) {
+                            setAlgorithmInputs(function (previous) { return { ...previous, [key]: value }; });
+                          }, fallback, minimum, step, key);
+                        }))) : null,
+                      h('div', { className: 'hyd-rate-option-inline' },
+                        h('label', { className: 'hyd-rate-option-check' },
+                          h('input', { type: 'checkbox', checked: force, 'aria-describedby': 'hyd-rate-force-hint',
+                            onChange: function (event) { setForce(event.target.checked); } }),
+                          t('wizardForce')),
+                        h('span', { className: 'hyd-note', id: 'hyd-rate-force-hint' }, t('wizardForceHint'))),
                       parameters.length ? h('div', { className: 'hyd-rate-fields' },
                         h('b', null, t('wizardParameterRangeTitle')),
                         h('span', { className: 'hyd-note dim' }, t('wizardParameterRangeHelp')),
@@ -11439,7 +12086,8 @@ function modelTimeLabel(item, t) {
                   ? h('p', { className: 'hyd-rate-budget' }, fillText(t('wizardCallsEach'), { n: String(budget.plannedEvaluations) })) : null,
                 error || blockedPicks ? h('p', { className: 'hyd-rate-error', role: 'alert' }, error || t('wizardDataBlockedSelection'))
                   : dataset && !pickedBasins.length ? h('p', { className: 'hyd-note' }, t('wizardSubmitNeedsBasin')) : null,
-                h('button', { type: 'submit', className: 'hyd-btn hyd-rate-submit', disabled: busy || !selectedDataset || stepMismatch || requiresPetDataset || blockedPicks },
+                h('button', { type: 'submit', className: 'hyd-btn hyd-rate-submit', disabled: busy || adjustingDates || checkedSelection?.pending ||
+                  waitingForDefaultDates || !selectedDataset || eventDataset || stepMismatch || requiresPetDataset || blockedPicks },
                   busy ? t('wizardSubmitBusy') : pickedBasins.length > 1
                     ? fillText(t('wizardSubmitBatch'), { n: String(pickedBasins.length) }) : t('btnStart')),
                 h('p', { className: 'hyd-note dim' }, t('wizardLead')),
@@ -11478,11 +12126,11 @@ function modelTimeLabel(item, t) {
         return h('label', { className: 'hyd-rate-field', key: key }, h('span', null, label), input);
       }
 
-      function rateNumber(label, value, update, placeholder, minimum, step) {
+      function rateNumber(label, value, update, placeholder, minimum, step, key) {
         return rateField(label, h('input', { type: 'number', className: 'hyd-input', value: value,
           min: minimum === undefined ? 0 : minimum, step: step || 'any',
           placeholder: Number.isFinite(placeholder) ? String(placeholder) : undefined,
-          onChange: function (event) { update(event.target.value); } }));
+          onChange: function (event) { update(event.target.value); } }), key);
       }
 
       function algorithmText(t, id) {
@@ -11493,6 +12141,7 @@ function modelTimeLabel(item, t) {
       function presetText(t, preset) {
         if (preset === 'fast') return t('wizardPresetQuickName');
         if (preset === 'precise') return t('wizardPresetPreciseName');
+        if (preset === 'custom') return t('wizardAlgorithmParams');
         return preset;
       }
 
@@ -12203,36 +12852,35 @@ function classLabel(t, value) {
       }
 
       // 率定计划：数据集 + 模型确定后取一次（真实时间范围派生 + 各档位预算）。
-      function useCalibrationPlan(dataset, model, modelRef, warmup, algorithm, basin, auditRange, timeUnit) {
+      function useCalibrationPlan(dataset, model, modelRef, warmup, algorithm, basin, auditRange, timeUnit, basins) {
         var [state, setState] = React.useState(null);
-        var [loading, setLoading] = React.useState(false);
         var auditStart = auditRange?.[0];
         var auditEnd = auditRange?.[1];
+        // 多流域时把所选流域带给服务端，让默认日期取这些流域已复核时段的共同区间。
+        // 列表过长时只传前 120 个，避免 URL 超长（此时按全部已复核流域取交集）。
+        var basinList = Array.isArray(basins) && basins.length > 1 && basins.length <= 120 ? basins.join(',') : '';
+        var key = JSON.stringify([dataset, model, modelRef, warmup, algorithm, basin, timeUnit, auditStart, auditEnd, basinList]);
+        var enabled = !!(dataset && model && hasFetch());
         React.useEffect(function () {
-          if (!dataset || !model || !hasFetch()) {
-            setState(null);
-            setLoading(false);
-            return undefined;
-          }
+          if (!enabled) return undefined;
           var alive = true;
-          setLoading(true);
           apiGet('/calibration-plan?dataset=' + encodeURIComponent(dataset) + '&model=' + encodeURIComponent(model) +
             (modelRef ? '&modelRef=' + encodeURIComponent(modelRef) : '') +
             (warmup !== '' ? '&warmup=' + encodeURIComponent(warmup) : '') +
             (algorithm !== 'SCE_UA' ? '&algorithm=' + encodeURIComponent(algorithm) : '') +
             (basin ? '&basin=' + encodeURIComponent(basin) : '') +
             (timeUnit ? '&timeUnit=' + encodeURIComponent(timeUnit) : '') +
-            (auditStart && auditEnd ? '&auditStart=' + encodeURIComponent(auditStart) + '&auditEnd=' + encodeURIComponent(auditEnd) : ''))
+            (auditStart && auditEnd ? '&auditStart=' + encodeURIComponent(auditStart) + '&auditEnd=' + encodeURIComponent(auditEnd) : '') +
+            (basinList ? '&basins=' + encodeURIComponent(basinList) : ''))
             .then(function (body) {
-              if (alive) setState((body && body.plan) || null);
+              if (alive) setState({ key: key, plan: body?.plan || null });
             })
             .catch(function () {
-              if (alive) setState(null);
-            })
-            .finally(function () { if (alive) setLoading(false); });
+              if (alive) setState({ key: key, plan: null });
+            });
           return function () { alive = false; };
-        }, [dataset, model, modelRef, warmup, algorithm, basin, auditStart, auditEnd, timeUnit]);
-        return { state: state, loading: loading };
+        }, [key, enabled]);
+        return { state: enabled && state?.key === key ? state.plan : null, loading: enabled && state?.key !== key };
       }
 
       // 产物详情：只读一次，切到别的产物再取。

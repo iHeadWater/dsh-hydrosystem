@@ -25,9 +25,9 @@ import {
 } from '../data/registry.js'
 import { PUBLIC_SOURCES } from '../data/public-sources.js'
 import { datasetTimeMetadata } from '../data/layouts.js'
-import { managedDatasetSource } from '../data/dataset-removal.js'
-import { surveyRecord } from '../data/dataset-survey.js'
-import { TIME_UNITS } from '../data/readers.js'
+import { lockDataset, managedDatasetSource } from '../data/dataset-removal.js'
+import { runDatasetSurvey, surveyRecord } from '../data/dataset-survey.js'
+import { isFloodEventDataset, TIME_UNITS } from '../data/readers.js'
 import { handleCatalogAction } from '../packages/hydrodataset/tools/catalog.logic.js'
 import { handleDatasetAction } from '../packages/hydrodataset/tools/dataset.logic.js'
 import { handleInspect } from '../packages/hydroutils/tools/inspect.logic.js'
@@ -41,7 +41,7 @@ import { installCalibrationExtras, probeCalibrationExtras } from '../env/calibra
 import { graphError } from '../packages/hydromodel/tools/graph-diagnosis.js'
 import { modelFrequency, warmupDefault, supportsSource } from '../packages/hydromodel/clock.js'
 import { derivePeriods, estimateBudget, modelCatalog, validatePeriods } from './calibration-plan.js'
-import { calibrationInputRange, calibrationReadiness, calibrationRequiresPetDataset, confirmedCalibrationWindows } from './calibration-readiness.js'
+import { calibrationInputRange, calibrationPhaseWindows, calibrationReadiness, calibrationRequiresPetDataset, commonConfirmedWindow, confirmedCalibrationWindows, suggestCalibrationPeriods, suggestLargestCalibrationSubset } from './calibration-readiness.js'
 import { renderMath } from './model-views/math.js'
 
 /** 核查默认时间窗：足够宽以覆盖绝大多数水文数据集；物化时会裁到真实交集。 */
@@ -105,7 +105,8 @@ export function createPanelService(input) {
           onProgress({ basinId: payload.basinId, phase: 'evaluating' })
           return handleEvaluate(payload, { ...hydromodel.runDeps('model_run.py'), signal })
         }
-        const deps = { ...hydromodel.runDeps('model_run.py'), signal, onProgress }
+        const deps = { ...hydromodel.runDeps('model_run.py'), signal, onProgress,
+          onWorkerPlan: (workerPlan) => onProgress({ workerPlan }) }
         if (payload.basins.length > MAX_BATCH_BASINS || (payload.modelRef !== undefined && payload.basins.length > 1)) {
           return handleCalibrationQueue(payload, deps, onBatch)
         }
@@ -509,6 +510,15 @@ export function createPanelService(input) {
   async function basins(dataset, limit = 1000, includeBasinGroups = false) {
     const id = String(dataset ?? '')
     if (!DATASET_ID_PATTERN.test(id)) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, `数据集 id 不合法：${id || '（空）'}。`)
+    const record = limit === null ? await surveyRecord(id, datasetDeps) : null
+    if (record) {
+      const saved = await datasetAudits.readCatalog(record, true) ??
+        (!includeBasinGroups ? await datasetAudits.readCatalog(record, false) : null)
+      if (saved && Array.isArray(saved.ids) && !saved.truncated && saved.ids.length === saved.total) {
+        const { groups, ...catalog } = saved
+        return includeBasinGroups ? { ...catalog, groups: groups ?? [] } : catalog
+      }
+    }
     const status = await env.status()
     if (status?.ready !== true) {
       throw new HydroToolError(ERROR_CODES.ENV_NOT_READY, '运行环境还没就绪，读不出流域列表。', {
@@ -516,8 +526,12 @@ export function createPanelService(input) {
       })
     }
     const catalog = await handleCatalogAction({ action: 'object_ids', dataset: id, limit, includeBasinGroups }, { config, io, invoke })
-    return { dataset: id, ids: Array.isArray(catalog?.ids) ? catalog.ids.map(String) : [], total: catalog?.total ?? 0, truncated: catalog?.truncated === true,
+    const result = { dataset: id, ids: Array.isArray(catalog?.ids) ? catalog.ids.map(String) : [], total: catalog?.total ?? 0, truncated: catalog?.truncated === true,
       ...(includeBasinGroups ? { groups: catalog.groups ?? [] } : {}) }
+    if (record && !result.truncated && result.ids.length > 0 && result.ids.length === result.total) {
+      await datasetAudits.saveCatalog(record, includeBasinGroups, result)
+    }
+    return result
   }
 
   /**
@@ -530,8 +544,10 @@ export function createPanelService(input) {
    * @param {string} [algorithm]
    * @param {string} [basin]
    * @param {{start: string, end: string}} [auditRange]
+   * @param {string} [timeUnit]
+   * @param {string[]} [basins]
    */
-  async function calibrationPlan(dataset, model, warmupDays, modelRef, algorithm, basin, auditRange, timeUnit) {
+  async function calibrationPlan(dataset, model, warmupDays, modelRef, algorithm, basin, auditRange, timeUnit, basins) {
     const id = String(dataset ?? '')
     if (!DATASET_ID_PATTERN.test(id)) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, `数据集 id 不合法：${id || '（空）'}。`)
     const external = modelRef === undefined ? null : await hydromodel.externalModels.get(modelRef)
@@ -547,16 +563,24 @@ export function createPanelService(input) {
     const span = basinId !== '' && coverage ? coverage[basinId] : null
     const step = modelFrequency(model, external, timeUnit)
     const warmup = Number.isInteger(warmupDays) && warmupDays >= 0 ? warmupDays : external?.warmupSteps
-    const savedWindows = record && basinId && timeUnit && !calibrationRequiresPetDataset(record.reader)
-      ? confirmedCalibrationWindows(await datasetAudits.statusForRecord(record, true), basinId, timeUnit) : []
+    const audits = record && timeUnit && !calibrationRequiresPetDataset(record.reader)
+      ? await datasetAudits.statusForRecord(record, true, true) : null
+    const savedWindows = audits && basinId ? confirmedCalibrationWindows(audits, basinId, timeUnit) : []
     const auditWindows = savedWindows.filter(([start, end]) =>
       derivePeriods({ start, end }, { step, warmupDays: warmup, fitWarmup: !external }).ok)
     const preferred = auditWindows[0]
+    const selectedBasins = Array.isArray(basins) ? basins.map(String) : null
+    const common = audits && !basinId ? commonConfirmedWindow(audits, timeUnit, selectedBasins) : null
+    const commonPreferred = common && derivePeriods({ start: common[0], end: common[1] },
+      { step, warmupDays: warmup, fitWarmup: !external }).ok ? common : null
     if (auditRange) {
       timeRange = auditRange
       timeRangeSource = 'audit'
     } else if (preferred) {
       timeRange = { start: preferred[0], end: preferred[1] }
+      timeRangeSource = 'audit'
+    } else if (commonPreferred) {
+      timeRange = { start: commonPreferred[0], end: commonPreferred[1] }
       timeRangeSource = 'audit'
     } else if (isPlainObject(span) && typeof span.start === 'string' && typeof span.end === 'string') {
       timeRange = { start: span.start, end: span.end }
@@ -596,14 +620,22 @@ export function createPanelService(input) {
   async function calibrationData(payload) {
     const { dataset, timeUnit, trainPeriod, testPeriod, warmupLength } = payload ?? {}
     if (!TIME_UNITS.includes(timeUnit)) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '请选择有效的时间步长。')
-    const step = modelFrequency(payload.model, payload.modelRef ? await hydromodel.externalModels.get(payload.modelRef) : null, timeUnit)
-    const range = calibrationInputRange(trainPeriod, testPeriod, warmupLength ?? warmupDefault(step), step)
+    const external = payload.modelRef ? await hydromodel.externalModels.get(payload.modelRef) : null
+    const step = modelFrequency(payload.model, external, timeUnit)
+    const warmupSteps = warmupLength ?? external?.warmupSteps ?? warmupDefault(step)
+    const range = calibrationInputRange(trainPeriod, testPeriod, warmupSteps, step)
     const record = await surveyRecord(dataset, datasetDeps)
     const requiresPetDataset = calibrationRequiresPetDataset(record.reader)
     if (requiresPetDataset) return { range, requiresPetDataset, checking: false, rows: [] }
-    const audits = await datasetAudits.statusForRecord(record, true)
-    const checking = [audits.usability, audits.adjustment, ...Object.values(audits.rechecks)].some((audit) => audit?.status === 'running')
-    return { range, checking, rows: calibrationReadiness(audits, timeUnit, range) }
+    const audits = await datasetAudits.statusForRecord(record, true, true)
+    const checking = audits.checking === true
+    const windows = calibrationPhaseWindows(trainPeriod, testPeriod, warmupSteps, step)
+    const saved = windows ? await savedCalibrationSelection(record, timeUnit, step, windows.phases, audits,
+      payload.allowNegativeFlow === true) : null
+    const repairedBasins = audits.repair?.status === 'done' && audits.repair.result?.artifact
+      ? (audits.repair.result.outcomes ?? []).filter(row => row.unit === timeUnit && row.filled > 0).map(row => row.id) : []
+    return { range, checking, rows: calibrationReadiness(audits, timeUnit, range),
+      checkedRows: saved ? [...saved.rows.values()] : [], revision: saved?.revision ?? null, repairedBasins }
   }
 
   /**
@@ -645,18 +677,7 @@ export function createPanelService(input) {
     })
   }
 
-  /**
-   * 启动一次率定（后台任务）。先校验时间窗，再交给任务管理器。
-   * @param {Record<string, unknown>} payload
-   */
-  async function startCalibration(payload) {
-    if (!jobManager) throw new HydroToolError(ERROR_CODES.INTERNAL, '率定任务管理器未接线。')
-    const status = await env.status()
-    if (status?.ready !== true) {
-      throw new HydroToolError(ERROR_CODES.ENV_NOT_READY, '运行环境还没就绪，无法率定。', {
-        details: { hint: '环境就绪后即可启动；也可在对话里让 agent 跑 hydro_workspace ensure。' },
-      })
-    }
+  async function resolveCalibrationSelection(payload, limit = Infinity) {
     const dataset = String(payload?.dataset ?? '').trim()
     if (!dataset || (!payload?.model && payload?.modelRef === undefined)) {
       throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '率定需要数据集与模型。', {
@@ -667,13 +688,10 @@ export function createPanelService(input) {
     if (payload.modelRef === undefined && !CALIBRATABLE_MODEL_IDS.includes(String(payload.model))) {
       throw new HydroToolError(ERROR_CODES.INVALID_INPUT, `没有可率定的内置模型 ${String(payload.model)}。`)
     }
-    const hasAlgorithmParams = isPlainObject(payload.algorithmParams) && Object.keys(payload.algorithmParams).length > 0
-    const preset = payload.preset === undefined || payload.preset === null || payload.preset === ''
-      ? (hasAlgorithmParams ? 'custom' : 'fast') : readPreset(payload.preset)
-    if (preset === 'custom' && !hasAlgorithmParams) {
-      throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '自定义档位需要填写 algorithmParams。')
+    const record = await surveyRecord(dataset, datasetDeps)
+    if (isFloodEventDataset(record)) {
+      throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '场次洪水率定暂未支持，正在开发。')
     }
-    const parallel = readParallel(payload.parallel)
     const allBasins = payload.allBasins === true
     const hasFilter = payload.basinFilter !== undefined
     const filter = typeof payload.basinFilter === 'string' ? payload.basinFilter.trim().toLowerCase() : ''
@@ -693,12 +711,9 @@ export function createPanelService(input) {
       if ((payload.basins === undefined || (Array.isArray(payload.basins) && payload.basins.length === 0)) && !payload.basinId) {
         throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '请至少选一个流域再开始率定。')
       }
-      selected = readBasins(payload, Infinity)
-      const record = await readDatasetRecord(io, config.registryDir, dataset)
-      if (!record.ok) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, `无法读取 ${dataset} 的登记，请检查数据集登记。`)
+      selected = readBasins(payload, limit)
     }
-    // 提交时固定流域清单，后台分批时使用同一份选择结果。
-    payload = { ...payload, dataset, preset, parallel, basinId: undefined, basins: [...new Set(selected)] }
+    payload = { ...payload, dataset, basinId: undefined, basins: readBasins({ basins: selected }, limit) }
     let external = null
     if (payload?.modelRef !== undefined) {
       external = await hydromodel.externalModels.get(payload.modelRef)
@@ -707,28 +722,161 @@ export function createPanelService(input) {
       }
       payload = { ...payload, model: external.id }
     }
-    const step = modelFrequency(payload.model, external, payload.timeUnit)
+    const units = Array.isArray(record.timeUnits) && record.timeUnits.length ? record.timeUnits : ['1D']
+    const timeUnit = payload.timeUnit ?? ['1D', '1h', '3h', '1M'].find(unit =>
+      units.includes(unit) && supportsSource(modelFrequency(payload.model, external, unit), unit))
+    const step = modelFrequency(payload.model, external, timeUnit)
+    if (!TIME_UNITS.includes(timeUnit) || !units.includes(timeUnit)) {
+      throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '这个数据集没有所选的时间步长。')
+    }
+    if (!supportsSource(step, timeUnit)) {
+      throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '这个数据集与当前模型没有可用的共同时间步长。')
+    }
+    if (payload.trainPeriod === undefined && payload.testPeriod === undefined) {
+      const plan = await calibrationPlan(dataset, payload.model, payload.warmupLength, payload.modelRef,
+        payload.algorithm, payload.basins.length === 1 ? payload.basins[0] : undefined,
+        undefined, timeUnit, payload.basins)
+      if (!plan.periods.ok) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, plan.periods.reason)
+      payload = { ...payload, trainPeriod: plan.periods.trainPeriod, testPeriod: plan.periods.testPeriod,
+        warmupLength: payload.warmupLength ?? plan.periods.warmupSteps ?? plan.periods.warmupDays }
+    }
+    payload = { ...payload, timeUnit, warmupLength: payload.warmupLength ?? external?.warmupSteps ?? warmupDefault(step) }
     const check = validatePeriods(payload.trainPeriod, payload.testPeriod, step)
     if (!check.ok) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, check.message)
     if ((external || step !== '1D') && payload.algorithm && payload.algorithm !== 'SCE_UA') {
       throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '接入模型和非日步长模型仅支持 SCE-UA。')
     }
-    if (payload.timeUnit !== undefined) {
-      if (!supportsSource(step, payload.timeUnit)) {
-        throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '这个模型不支持所选时间步长。')
-      }
-      const data = await calibrationData({ ...payload, warmupLength: payload.warmupLength ?? external?.warmupSteps })
-      if (data.requiresPetDataset) {
-        throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '当前 CAMELS-CH 读取器不提供率定所需的潜在蒸散发时序。请使用包含降水、潜在蒸散和径流的自制目录或其他数据集。')
-      }
-      const selectedIds = new Set(payload.basins)
-      const blocked = data.rows.filter((row) => row.status === 'blocked' && selectedIds.has(row.id))
-      if (blocked.length) {
-        const examples = blocked.slice(0, 5).map(({ id, missing }) => `${id}（${missing.join('、')}）`).join('、')
-        throw new HydroToolError(ERROR_CODES.INVALID_INPUT,
-          `${blocked.length} 个所选流域缺少率定输入：${examples}。请在数据页补齐并复查，或取消选择这些流域。`)
+    if (calibrationRequiresPetDataset(record.reader)) {
+      throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '当前 CAMELS-CH 读取器不提供率定所需的潜在蒸散发时序。请使用包含降水、潜在蒸散和径流的自制目录或其他数据集。')
+    }
+    return { payload, record, external, step }
+  }
+
+  const pendingCalibrationChecks = new Map()
+
+  async function savedCalibrationSelection(record, timeUnit, step, phases, audits, allowNegativeFlow) {
+    const datasetRevision = audits.usability?.status === 'done' ? audits.usability.at ?? '' : ''
+    const basinRevisions = new Map()
+    for (const report of Object.values(audits.rechecks ?? {})) {
+      if (report?.status !== 'done' || typeof report.at !== 'string') continue
+      for (const row of report.result?.results ?? []) {
+        if (row.unit === timeUnit && report.at > (basinRevisions.get(row.id) ?? '')) basinRevisions.set(row.id, report.at)
       }
     }
+    const revision = [datasetRevision, ...basinRevisions.values()].reduce((a, b) => a > b ? a : b, '')
+    const scope = JSON.stringify([1, timeUnit, step, phases, allowNegativeFlow])
+    const saved = await datasetAudits.readCalibrationChecks(record, scope)
+    const rows = new Map(saved.filter(row => typeof row.checkedAt === 'string' &&
+      row.checkedAt >= datasetRevision && row.checkedAt >= (basinRevisions.get(row.id) ?? '')).map(row => [row.id, row]))
+    const phaseRows = Object.values(phases).map(window => new Set(
+      calibrationReadiness(audits, timeUnit, window).filter(row => row.status === 'ready').map(row => row.id)))
+    for (const id of phaseRows[0]) {
+      if (!rows.has(id) && phaseRows.every(group => group.has(id))) {
+        rows.set(id, { id, unit: timeUnit, status: 'ready', source: 'dataset-audit' })
+      }
+    }
+    return { scope, rows, revision }
+  }
+
+  async function checkCalibrationSelection({ payload, record, step }, refresh = false, suggestSubset = false) {
+    const windows = calibrationPhaseWindows(payload.trainPeriod, payload.testPeriod, payload.warmupLength, step)
+    if (!windows) throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '请填写有效的预热步数和率定时段。')
+    const { range, phases } = windows
+    const allowNegativeFlow = payload.allowNegativeFlow === true
+    const key = JSON.stringify([record.id, record.updatedAt, payload.timeUnit, step, phases, allowNegativeFlow])
+    const previous = pendingCalibrationChecks.get(key)
+    const task = (async () => {
+      if (previous) await previous.catch(() => {})
+      const audits = await datasetAudits.statusForRecord(record, true, true)
+      const { scope, rows, revision } = await savedCalibrationSelection(record, payload.timeUnit, step, phases, audits, allowNegativeFlow)
+      const unchecked = payload.basins.filter(id => refresh || !rows.has(id))
+      if (unchecked.length) {
+        const unlock = lockDataset(config, record.id)
+        try {
+          const result = await runDatasetSurvey('check_usability', { dataset: record.id, timeRange: range },
+            { ...datasetDeps, invoke }, { record, calibration: { basins: unchecked, timeUnit: payload.timeUnit, modelStep: step, phases,
+              allowNegativeFlow } })
+          if (!Array.isArray(result?.results) || result.reason) {
+            throw new HydroToolError(ERROR_CODES.UPSTREAM_ERROR, '数据读取器无法完成所选时段的逐流域核查。')
+          }
+          const byId = new Map(result.results.map(row => [row.id, row]))
+          const checkedAt = new Date(io.now()).toISOString()
+          for (const id of unchecked) rows.set(id, {
+            ...(byId.get(id) ?? { id, unit: payload.timeUnit, status: 'blocked', reason: 'missing-basin-step' }), checkedAt,
+          })
+          await datasetAudits.saveCalibrationChecks(record, scope, [...rows.values()].filter(row => row.source !== 'dataset-audit'))
+        } finally {
+          unlock()
+        }
+      }
+      const selected = payload.basins.map(id => rows.get(id))
+      const excluded = selected.filter(row => row.status === 'blocked')
+      const periodSuggestions = suggestCalibrationPeriods(phases, excluded, audits, payload.basins,
+        payload.timeUnit, step, payload.warmupLength)
+      const subsetSuggestion = suggestSubset && excluded.length
+        ? suggestLargestCalibrationSubset(audits, selected, payload.timeUnit, step, payload.warmupLength) : null
+      return { range, phases, revision, rows: selected, excluded, periodSuggestions,
+        ...(suggestSubset ? { subsetSuggestion } : {}),
+        eligible: selected.filter(row => row.status !== 'blocked').map(row => row.id) }
+    })()
+    pendingCalibrationChecks.set(key, task)
+    try {
+      return await task
+    } finally {
+      if (pendingCalibrationChecks.get(key) === task) pendingCalibrationChecks.delete(key)
+    }
+  }
+
+  function rejectCalibrationSelection(preflight) {
+    throw new HydroToolError(ERROR_CODES.INVALID_INPUT,
+      `${preflight.excluded.length} 个所选流域无法覆盖或读取本次率定输入。请先核查并移除这些流域。`,
+      { details: { excluded: preflight.excluded.slice(0, 20), excludedCount: preflight.excluded.length,
+        hint: '用 hydro_calibrate 的 check 操作分页查看全部原因。' } })
+  }
+
+  async function calibrationPreflight(input, limit = Infinity) {
+    const prepared = await resolveCalibrationSelection(input, limit)
+    const { payload } = prepared
+    const { subsetSuggestion, ...check } = await checkCalibrationSelection(prepared, input.refresh === true, input.suggestSubset === true)
+    let dateSuggestion = null
+    if (input.suggestSubset === true && check.excluded.length) {
+      if (check.eligible.length) {
+        dateSuggestion = { ...check, trainPeriod: payload.trainPeriod, testPeriod: payload.testPeriod }
+      }
+      const candidates = [...check.periodSuggestions, subsetSuggestion].filter(Boolean)
+      for (const dates of new Map(candidates.map(candidate => [JSON.stringify(candidate), candidate])).values()) {
+        const verified = await checkCalibrationSelection({ ...prepared, payload: { ...payload, ...dates } })
+        if (verified.eligible.length <= (dateSuggestion?.eligible.length ?? 0)) continue
+        dateSuggestion = { ...verified, ...dates }
+        if (verified.excluded.length === 0) break
+      }
+    }
+    return { ...check, timeUnit: payload.timeUnit, warmupLength: payload.warmupLength,
+      trainPeriod: payload.trainPeriod, testPeriod: payload.testPeriod,
+      ...(input.suggestSubset === true ? { dateSuggestion } : {}) }
+  }
+
+  /** @param {Record<string, unknown>} input */
+  async function startCalibration(input) {
+    if (!jobManager) throw new HydroToolError(ERROR_CODES.INTERNAL, '率定任务管理器未接线。')
+    const status = await env.status()
+    if (status?.ready !== true) {
+      throw new HydroToolError(ERROR_CODES.ENV_NOT_READY, '运行环境还没就绪，无法率定。', {
+        details: { hint: '环境就绪后即可启动；也可在对话里让 agent 跑 hydro_workspace ensure。' },
+      })
+    }
+    const prepared = await resolveCalibrationSelection(input)
+    let { payload } = prepared
+    const { external, step } = prepared
+    const hasAlgorithmParams = isPlainObject(payload.algorithmParams) && Object.keys(payload.algorithmParams).length > 0
+    const preset = payload.preset === undefined || payload.preset === null || payload.preset === ''
+      ? (hasAlgorithmParams ? 'custom' : 'fast') : readPreset(payload.preset)
+    if (preset === 'custom' && !hasAlgorithmParams) {
+      throw new HydroToolError(ERROR_CODES.INVALID_INPUT, '自定义档位需要填写 algorithmParams。')
+    }
+    const parallel = readParallel(payload.parallel)
+    payload = { ...payload, preset, parallel }
+    // 先把便宜的参数校验做完，再触发可能很慢的逐流域核查（否则坏参数也要等几十秒的核查）。
     const ranges = readParamRanges(payload?.paramRanges)
     if (ranges !== null) {
       const known = external
@@ -743,16 +891,22 @@ export function createPanelService(input) {
     }
     const requestedRanges = ranges ?? {}
     const defaultRanges = Object.fromEntries((external?.parameters ?? []).map((item) => [item.name, [item.min, item.max]]))
+    const preflight = await checkCalibrationSelection(prepared)
+    const excludedBasins = preflight.excluded.map(row => row.id)
+    if (excludedBasins.length && (input.excludeIneligible !== true || !preflight.eligible.length)) rejectCalibrationSelection(preflight)
+    payload = { ...payload, basins: preflight.eligible }
     await jobsReady
     const result = await jobManager.start(payload, { enqueue: true, settings: {
       modelName: external?.name ?? payload.model,
       modelVersion: external?.version ?? null,
       algorithm: String(payload.algorithm ?? 'SCE_UA'),
+      algorithmParams: preset === 'custom' ? payload.algorithmParams : null,
       loss: String(payload.loss ?? 'NSE'),
       trainPeriod: payload.trainPeriod,
       testPeriod: payload.testPeriod,
       warmupLength: payload.warmupLength ?? external?.warmupSteps ?? warmupDefault(step), modelFrequency: step,
       parallel: external ? 'off' : parallel,
+      ...(excludedBasins.length ? { excludedBasins } : {}),
       basinArea: typeof payload.basinArea === 'number' ? payload.basinArea : null,
       mainRiverLength: typeof payload.mainRiverLength === 'number' ? payload.mainRiverLength : null,
       parameterRanges: { ...defaultRanges, ...requestedRanges },
@@ -952,6 +1106,7 @@ export function createPanelService(input) {
     basins,
     calibrationPlan,
     calibrationData,
+    calibrationPreflight,
     startCalibration,
     calibrationJob,
     cancelCalibration,

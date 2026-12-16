@@ -60,7 +60,7 @@ export const MODELS = Object.freeze([
     timeUnits: ['1D'],
     calibratable: true,
     excludedReason: null,
-    summary: '大伙房模型（18 参数），需要额外提供 mainRiverLength 与 basinArea',
+    summary: '大伙房模型（18 参数），需要流域面积和主河道长度',
   },
   {
     id: 'semi_xaj',
