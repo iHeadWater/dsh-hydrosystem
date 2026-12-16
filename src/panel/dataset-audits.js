@@ -129,6 +129,8 @@ export function createDatasetAudits(deps) {
     ])
     const report = usability?.status === 'done' ? usability.result : null
     const variables = report?.variables ?? HYDROLOGIC_AUDIT_VARIABLES
+    // coverageRuns 只用于数据页的逐流域时间轴；数据页读的是完整报告，
+    // 向导每次只轮询这张轻表，不带 coverageRuns，避免 600+ 流域的响应体膨胀。
     const rows = (report?.results ?? []).filter(row => row.unit === timeUnit).map(row => ({
       id: row.id, unit: row.unit, status: row.status, window: row.window,
       continuousUsableRange: row.continuousUsableRange, continuousUsableSteps: row.continuousUsableSteps,
@@ -331,26 +333,32 @@ export function createDatasetAudits(deps) {
     const saved = await readAudit(keyFor(record), 'calibration_preflight')
     const rows = new Map()
     for (const entry of Array.isArray(saved) ? saved : []) {
-      if (!Array.isArray(entry?.rows) || typeof entry.scope !== 'string') continue
-      let legacyAt
-      if (entry.scope !== scope) {
-        if (!entry.scope.startsWith(scope.slice(0, -1) + ',')) continue
-        try { legacyAt = JSON.parse(entry.scope).at(-1) }
-        catch { continue }
-        if (typeof legacyAt !== 'string') continue
-      }
+      if (!Array.isArray(entry?.rows) || entry.scope !== scope) continue
       for (const row of entry.rows) {
-        if (row?.id && !rows.has(row.id)) rows.set(row.id, legacyAt === undefined ? row : { ...row, checkedAt: legacyAt })
+        if (row?.id && !rows.has(row.id)) rows.set(row.id, row)
       }
     }
     return [...rows.values()]
   }
 
+  // 同一数据集可能同时有两个预检请求各自保存结果（比如调整日期后再核查）；
+  // 按数据集串行化「读—改—写」，避免后写覆盖先写丢掉刚保存的批次。
+  const calibrationWrites = new Map()
+
   async function saveCalibrationChecks(record, scope, rows) {
     const key = keyFor(record)
-    const saved = await readAudit(key, 'calibration_preflight')
-    const previous = Array.isArray(saved) ? saved.filter(entry => entry.scope !== scope) : []
-    await saveAudit(key, 'calibration_preflight', [{ scope, rows }, ...previous].slice(0, 8))
+    const run = async () => {
+      const saved = await readAudit(key, 'calibration_preflight')
+      const previous = Array.isArray(saved) ? saved.filter(entry => entry.scope !== scope) : []
+      await saveAudit(key, 'calibration_preflight', [{ scope, rows }, ...previous].slice(0, 8))
+    }
+    const queued = (calibrationWrites.get(key) ?? Promise.resolve()).catch(() => {}).then(run)
+    calibrationWrites.set(key, queued)
+    try {
+      await queued
+    } finally {
+      if (calibrationWrites.get(key) === queued) calibrationWrites.delete(key)
+    }
   }
 
   async function coverage(dataset, basinId, timeUnit) {

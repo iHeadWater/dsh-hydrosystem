@@ -1,6 +1,6 @@
 {
   "name": "dsh-hydrosystem",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Hydrology Workbench preview for DeepSeek Harness: basin maps, dataset checks, time-series analysis, model calibration and reusable artifacts.",
   "type": "module",
   "license": "MIT",

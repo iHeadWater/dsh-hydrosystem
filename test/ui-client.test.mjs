@@ -1888,7 +1888,8 @@ test('率定向导显示所选步长的核查缺项并带原配置进入数据�
   runEffects = false;
   await new Promise((resolve) => setImmediate(resolve));
   const nodes = render();
-  assert.deepEqual(requests, [{ dataset: 'demo', model: 'xaj', timeUnit: '1h', trainPeriod: train, testPeriod: validation, warmupLength: 30 }]);
+  assert.deepEqual(requests, [{ dataset: 'demo', model: 'xaj', timeUnit: '1h', trainPeriod: train, testPeriod: validation, warmupLength: 30, basins: ['B01'] }],
+    '带所选流域：服务端据此把「已核对」列表裁到本次所选');
   assert.ok(nodes.some((node) => node.type === 'span' && textOf(node).trim() === '缺少率定输入'));
   assert.ok(nodes.find((node) => node.props.type === 'submit').props.disabled);
   nodes.find((node) => node.type === 'button' && textOf(node).trim() === '去数据页复查').props.onClick();

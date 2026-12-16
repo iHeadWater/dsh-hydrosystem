@@ -10,7 +10,16 @@ import { expectPaths, expectPath } from '../support/paths.mjs'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
-import { CALIBRATION_CLASS, SIMULATION_CLASS, handleCalibrate, handleEvaluate, handleSimulate } from '../../src/packages/hydromodel/tools/run.logic.js'
+import {
+  CALIBRATION_CLASS,
+  SIMULATION_CLASS,
+  adaptiveWorkerPlan,
+  handleCalibrate,
+  handleCalibrateBatch,
+  handleEvaluate,
+  handleSimulate,
+  runWithLimit,
+} from '../../src/packages/hydromodel/tools/run.logic.js'
 
 /** 把测试里的 POSIX 绝对路径按本机分隔符拼出来（production 用的是 join）。 */
 const H = (value) => {
@@ -1114,4 +1123,139 @@ test('TC-15-72 evaluationBudget 透传到返回体（单流域与批量都有）
     assert.equal(item.preset, 'fast')
     assert.deepEqual(item.evaluationBudget, budget)
   }
+})
+
+/* ------------------------------------------------------------------ *
+ * 多流域批量的动态并行：上限公式、动态派发、取消后的 worker 计数
+ * ------------------------------------------------------------------ */
+
+const GiB = 1024 ** 3
+
+/** 让微任务队列排空（runWithLimit 的 promise 链需要几轮微任务）。 */
+const flush = () => new Promise((resolve) => setImmediate(resolve))
+
+test('TC-15-77 自动并行按 CPU 空闲比例逐步增开，封顶为流域数/核数-1/8', () => {
+  const samples = [
+    { total: 0, idle: 0 },
+    { total: 3000, idle: 2400 }, // 80% 空闲 → 容量 6，但每周期只 +1
+    { total: 6000, idle: 5100 }, // 90% 空闲 → 容量 7（封顶 cpuCount-1）
+    { total: 9000, idle: 8100 },
+    { total: 12000, idle: 11100 },
+    { total: 15000, idle: 14100 },
+    { total: 18000, idle: 17100 },
+    { total: 21000, idle: 20100 },
+  ]
+  let index = 0
+  const reports = []
+  const system = {
+    cpuCount: 8,
+    freeMemBytes: 16 * GiB,
+    readCpuTimes: () => samples[Math.min(index++, samples.length - 1)],
+  }
+  const refresh = adaptiveWorkerPlan(system, 10, (plan) => reports.push(plan))
+  assert.deepEqual(reports, [{ workers: 1, limit: 'load' }])
+  assert.equal(refresh(1), 2)
+  assert.deepEqual(reports.at(-1), { workers: 2, limit: 'load' })
+  assert.equal(refresh(2), 3)
+  assert.deepEqual(reports.at(-1), { workers: 3, limit: null })
+  assert.equal(refresh(3), 4)
+  assert.equal(refresh(4), 5)
+  assert.equal(refresh(5), 6)
+  assert.equal(refresh(6), 7)
+  assert.equal(refresh(7), 7, '到达封顶后不再增开')
+  assert.equal(reports.at(-1).workers, 7)
+  assert.equal(reports.at(-1).limit, null)
+})
+
+test('TC-15-77b 自动并行的内存上限优先于 CPU 空闲，并回报可用内存', () => {
+  let total = 0
+  const system = {
+    cpuCount: 8,
+    freeMemBytes: 2.5 * GiB,
+    readCpuTimes: () => { total += 3000; return { total, idle: total * 0.95 } },
+  }
+  const reports = []
+  const refresh = adaptiveWorkerPlan(system, 10, (plan) => reports.push(plan))
+  assert.equal(refresh(1), 2, '2.5GB 只够 2 个 512MB 进程（扣 2GB 保留）')
+  // 新起的进程吃走 512MB 后，剩余 2GB 只够这 2 个在跑的进程，不再增开
+  system.freeMemBytes -= 512 * 1024 * 1024
+  assert.equal(refresh(2), 2)
+  assert.equal(reports.at(-1).workers, 2)
+  assert.equal(reports.at(-1).limit, 'memory', '瓶颈是内存，不是 CPU 空闲')
+  assert.equal(reports.at(-1).freeMemBytes, 2.5 * GiB)
+})
+
+test('TC-15-77c 不满足自动并行条件时返回 null，由调用方退回固定并行数', () => {
+  const readCpuTimes = () => ({ total: 3000, idle: 2400 })
+  assert.equal(adaptiveWorkerPlan(null, 5), null)
+  assert.equal(adaptiveWorkerPlan({ cpuCount: 8, freeMemBytes: 16 * GiB, readCpuTimes }, 1), null)
+  assert.equal(adaptiveWorkerPlan({ cpuCount: 2, freeMemBytes: 16 * GiB, readCpuTimes }, 5), null)
+  assert.equal(adaptiveWorkerPlan({ cpuCount: 8, freeMemBytes: 16 * GiB }, 5), null)
+})
+
+test('TC-15-78 runWithLimit 按 refreshLimit 动态增开并遵守新的上限', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  try {
+    const started = []
+    const gates = []
+    const limits = [2, 1]
+    const pending = runWithLimit([1, 2, 3], 1, (item) => {
+      started.push(item)
+      return new Promise((resolve) => gates.push(() => resolve(item)))
+    }, undefined, () => (limits.length ? limits.shift() : 1))
+    await flush()
+    assert.deepEqual(started, [1], '初始上限 1：只起一个')
+    t.mock.timers.tick(3000)
+    await flush()
+    assert.deepEqual(started, [1, 2], '上限升到 2：补起第二个')
+    t.mock.timers.tick(3000)
+    await flush()
+    assert.deepEqual(started, [1, 2], '上限降到 1 且已有 2 个在跑：不再多开')
+    gates[0]()
+    await flush()
+    assert.deepEqual(started, [1, 2], '仍有一个在跑，上限 1 已满')
+    gates[1]()
+    await flush()
+    assert.deepEqual(started, [1, 2, 3], '都跑完后补起第三个')
+    gates[2]()
+    const { results, peak } = await pending
+    assert.deepEqual(results, [1, 2, 3])
+    assert.equal(peak, 2)
+  } finally {
+    t.mock.timers.reset()
+  }
+})
+
+test('TC-15-79 runWithLimit 取消后不再派发新任务，未跑的槽位是空洞', async () => {
+  const controller = new AbortController()
+  const started = []
+  const gate = []
+  const pending = runWithLimit([1, 2, 3], 2, (item) => {
+    started.push(item)
+    return new Promise((resolve) => gate.push(() => resolve(item)))
+  }, controller.signal, undefined)
+  await flush()
+  assert.deepEqual(started, [1, 2])
+  controller.abort()
+  gate[0]()
+  gate[1]()
+  const { results, peak } = await pending
+  assert.deepEqual(started, [1, 2], '取消后不再起新的')
+  assert.equal(results.length, 3, '未跑的槽位保留为空位')
+  assert.deepEqual(results.slice(0, 2), [1, 2])
+  assert.equal(results[2], undefined)
+  assert.equal(peak, 2)
+})
+
+test('TC-15-79b 还没起跑就取消的批量校准不会报 0 个 worker', async () => {
+  const { deps } = makeDeps({
+    invokePython: async () => { throw new Error('取消后不该调用 Python') },
+    signal: AbortSignal.abort(),
+  })
+  const result = await handleCalibrateBatch({ model: 'gr4j', dataset: 'demo', basins: ['B01', 'B02'] }, deps)
+  assert.equal(result.state, 'cancelled')
+  assert.equal(result.workers, 1)
+  assert.equal(result.parallel, 'auto(1)')
+  assert.equal(result.summary.workers, 1)
+  assert.deepEqual(result.items.map((item) => item.state), ['cancelled', 'cancelled'])
 })

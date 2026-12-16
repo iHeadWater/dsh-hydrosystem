@@ -634,8 +634,11 @@ export function createPanelService(input) {
       payload.allowNegativeFlow === true) : null
     const repairedBasins = audits.repair?.status === 'done' && audits.repair.result?.artifact
       ? (audits.repair.result.outcomes ?? []).filter(row => row.unit === timeUnit && row.filled > 0).map(row => row.id) : []
+    const wanted = Array.isArray(payload.basins) && payload.basins.length
+      ? new Set(payload.basins.map(String)) : null
     return { range, checking, rows: calibrationReadiness(audits, timeUnit, range),
-      checkedRows: saved ? [...saved.rows.values()] : [], revision: saved?.revision ?? null, repairedBasins }
+      checkedRows: saved ? [...saved.rows.values()].filter(row => !wanted || wanted.has(row.id)) : [],
+      revision: saved?.revision ?? null, repairedBasins }
   }
 
   /**

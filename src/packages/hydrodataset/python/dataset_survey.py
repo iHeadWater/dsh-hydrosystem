@@ -488,15 +488,24 @@ def _measure(series, freq, period, optional=(), variables=VARS, save_repair=None
     paired = int(usable.sum())
     if check_edges:
         edges = []
-        for name, mask in zip(variables, valid):
-            positions = np.flatnonzero(mask)
-            if len(positions) and positions[0] == 0 and positions[-1] == len(index) - 1:
+        # 每小时 / 3 小时的数据按「整天完整」判断端点：模型按天聚合时，
+        # 缺几个小时的当天不能算可用，否则按日期修剪出的窗口仍会在 layout 处失败。
+        day_index = index
+        day_masks = None
+        if freq in ('h', '3h'):
+            day_index = pd.DatetimeIndex(sorted(set(index.normalize())))
+            day_masks = [pd.Series(mask, index=index).groupby(index.normalize()).all()
+                         .reindex(day_index, fill_value=False).to_numpy() for mask in valid]
+        for vi, (name, mask) in enumerate(zip(variables, valid)):
+            units = day_masks[vi] if day_masks is not None else mask
+            positions = np.flatnonzero(units)
+            if len(positions) and positions[0] == 0 and positions[-1] == len(day_index) - 1:
                 continue
             edges.append({'variable': name,
-                          'start': index[positions[0]].date().isoformat() if len(positions) else None,
-                          'end': index[positions[-1]].date().isoformat() if len(positions) else None,
+                          'start': day_index[positions[0]].date().isoformat() if len(positions) else None,
+                          'end': day_index[positions[-1]].date().isoformat() if len(positions) else None,
                           'missingStart': not len(positions) or positions[0] > 0,
-                          'missingEnd': not len(positions) or positions[-1] < len(index) - 1})
+                          'missingEnd': not len(positions) or positions[-1] < len(day_index) - 1})
         counted = _model_step_count(usable, index, freq, model_step) if model_step else paired
         if not paired or edges:
             return {'status': 'insufficient', 'reason': 'coverage', 'edges': edges, 'steps': len(index), 'usableSteps': paired}

@@ -1,6 +1,6 @@
 # Hydrology Workbench
 
-**DeepSeek Harness plugin · v0.0.1 preview**
+**DeepSeek Harness plugin · v0.0.2 preview**
 
 Use local hydrology data to explore catchments, check data quality, calibrate models, and evaluate them on a separate period. Open **Hydrology Workbench** in DSH or ask the agent to use the hydrology tools in a chat.
 

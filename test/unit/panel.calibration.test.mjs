@@ -605,3 +605,28 @@ test('TC-21-14 prepareCalibration：已装好就直接 ready，不建任务；�
   const view = (await notReady.service.snapshot()).jobs.filter((item) => item.id === started.job.id)[0]
   assert.equal(view.kind, 'provision', '任务要标明这是准备环境，不是率定')
 })
+
+test('TC-21-20 calibrationData：已核对列表只返回本次所选流域，旧客户端不传 basins 时保持全部', async () => {
+  const auditKey = createHash('sha256')
+    .update(JSON.stringify(['camels_us', '/Users/x/Projects/data', 'camels_us', '2026-01-02T00:00:00Z']))
+    .digest('hex')
+  const variables = ['precipitation', 'potential_evapotranspiration', 'streamflow']
+  const confirmed = ['01013500', '06278300', '02202600'].map((id) => ({
+    id, unit: '1D', window: ['1980-10-01', '2014-12-31'], at: '2026-12-15T00:00:00Z', variables,
+  }))
+  const { service } = makeService({ stateFiles: {
+    [join(config.stateRoot, 'dataset-audits', `${auditKey}-recheck_basin.json`)]: { _confirmed: confirmed },
+  } })
+  const payload = {
+    dataset: 'camels_us', model: 'gr4j', timeUnit: '1D',
+    trainPeriod: ['1984-10-01', '2010-09-30'], testPeriod: ['2010-10-01', '2014-09-30'], warmupLength: 365,
+  }
+  const all = await service.calibrationData(payload)
+  assert.deepEqual(all.checkedRows.map((row) => row.id), ['01013500', '06278300', '02202600'],
+    '不传 basins 时保持旧行为：返回全部已核对流域')
+  assert.ok(all.checkedRows.every((row) => row.status === 'ready' && row.source === 'dataset-audit'))
+  const selected = await service.calibrationData({ ...payload, basins: ['01013500'] })
+  assert.deepEqual(selected.checkedRows.map((row) => row.id), ['01013500'],
+    '传 basins 时只返回所选流域，不把整库 600+ 流域塞给向导')
+  assert.equal(selected.rows.length, 3, '整库就绪表照旧返回给表格的核查列用')
+})

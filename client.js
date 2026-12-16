@@ -138,6 +138,7 @@
       dataQualityTimelineBoth: "缺测与无效",
       dataQualityTimelineMixed: "混合时段",
       dataQualityTimelineDays: "{n} 天",
+      dataQualityTimelineKeys: "左右方向键查看各时段",
       dataQualityLoadingTimeline: "正在读取时间轴…",
       dataQualityTimelineBlocked: "时间轴或变量有缺项，暂时无法绘制完整覆盖图。",
       dataQualityDetail: "流域明细",
@@ -597,6 +598,7 @@
       dataQualityTimelineBoth: "Missing and invalid",
       dataQualityTimelineMixed: "Mixed interval",
       dataQualityTimelineDays: "{n} days",
+      dataQualityTimelineKeys: "use the arrow keys to inspect periods",
       dataQualityLoadingTimeline: "Loading timeline…",
       dataQualityTimelineBlocked: "A time-axis issue or missing variable prevents drawing coverage.",
       dataQualityDetail: "Basin details",
@@ -5491,7 +5493,7 @@ function modelTimeLabel(item, t) {
             left: run[0] / size * width, right: run[1] / size * width,
             width: (run[1] - run[0]) / size * width,
           }));
-          var containing = spans.find(span => x >= span.left && x < span.right) || spans[spans.length - 1];
+          var containing = spans.find(span => x >= span.left && x < span.right) || null;
           // 很短的时段在整条时间轴上可能还不到 1px，鼠标几乎不可能正好压在它上面；
           // 指针靠近短段（±4px）时优先吸附到最近的短段，长段边缘的几像素让给短段。
           var tolerance = 4;
@@ -5511,6 +5513,27 @@ function modelTimeLabel(item, t) {
         function showTip(event) {
           setTip(pointAt(event));
         }
+        // 键盘用户聚焦轨道后，用左右方向键在各时段之间移动查看；
+        // 坐标没落在任何段上时返回 null，不悄悄显示最后一段。
+        function keyboardTip(event) {
+          if (!runs || !runs.length || !size) return undefined;
+          if (event.key === 'Escape') { clearTip(); return null; }
+          var current = tip ? runs.findIndex(function (run) {
+            return run[0] === tip.start && run[1] === tip.end && run[2] === tip.code;
+          }) : -1;
+          var next;
+          if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (current + 1) % runs.length;
+          else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + runs.length) % runs.length;
+          else if (event.key === 'Home') next = 0;
+          else if (event.key === 'End') next = runs.length - 1;
+          else return undefined;
+          event.preventDefault();
+          var track = event.currentTarget;
+          var rect = track && typeof track.getBoundingClientRect === 'function' ? track.getBoundingClientRect() : null;
+          var width = rect && rect.width > 0 ? rect.width : 0;
+          var run = runs[next];
+          return { code: run[2], start: run[0], end: run[1], x: (run[0] + run[1]) / 2 / size * width, width: width };
+        }
         function clearTip() {
           setTip(null);
         }
@@ -5525,8 +5548,13 @@ function modelTimeLabel(item, t) {
               fillText(t('dataQualityTimelineDays'), { n: String(hit.end - hit.start) })));
         }
         var trackProps = {
-          className: 'hyd-quality-track', role: 'img',
-          'aria-label': t('dataQualityTimeline') + ' · ' + periodText(measured.window),
+          className: 'hyd-quality-track', role: 'group', tabIndex: 0,
+          'aria-label': t('dataQualityTimeline') + ' · ' + periodText(measured.window) + ' · ' + t('dataQualityTimelineKeys'),
+          onKeyDown: function (event) {
+            var hit = keyboardTip(event);
+            if (hit) setTip(hit);
+          },
+          onBlur: clearTip,
           onPointerMove: showTip,
           // 按下后捕获指针：鼠标可直接拖动查看，触屏也能按住滑动查看时段信息。
           onPointerDown: function (event) {
@@ -5552,6 +5580,7 @@ function modelTimeLabel(item, t) {
                   return h('span', {
                     key: start, className: 'hyd-quality-track-segment state-' + code +
                       (start === 0 ? ' is-start' : '') + (end === size ? ' is-end' : '') + (active ? ' is-active' : ''),
+                    role: 'img',
                     'aria-label': label(code) + ' · ' + periodText([dateAt(start), dateAt(end - 1)]),
                     style: { insetInlineStart: (start / size * 100) + '%', width: ((end - start) / size * 100) + '%' },
                   });
@@ -11259,13 +11288,16 @@ function modelTimeLabel(item, t) {
         var selectionKey = JSON.stringify([requestKey, pickedBasins]);
         var activeSelection = React.useRef(selectionKey);
         activeSelection.current = selectionKey;
+        var pickedRef = React.useRef(pickedBasins);
+        pickedRef.current = pickedBasins;
         useEffectSafe(function () {
           if (!dataset || eventDataset || !timeUnit || !hasFetch()) return;
           var alive = true;
           var timer = null;
           var wasChecking = false;
           function refresh() {
-            apiPost('/calibration-data', { dataset, model: base.id, modelRef: base.modelRef, timeUnit, trainPeriod, testPeriod, warmupLength })
+            apiPost('/calibration-data', { dataset, model: base.id, modelRef: base.modelRef, timeUnit, trainPeriod, testPeriod, warmupLength,
+              basins: pickedRef.current })
               .then(function (body) {
                 if (!alive) return;
                 setBasinAudit({ key: requestKey, range: body.data.range, checking: body.data.checking,
@@ -11664,6 +11696,8 @@ function modelTimeLabel(item, t) {
         }
 
         async function checkPickedBasins(payload) {
+          setError('');
+          setDateAdjustment(null);
           setPreflight(function (previous) {
             return { key: requestKey, pending: true, revision: previous?.revision,
               rows: previous?.key === requestKey ? previous.rows : new Map() };
@@ -11689,11 +11723,13 @@ function modelTimeLabel(item, t) {
           var excludedIds = new Set(excludedRows.map(row => row.id));
           setEditedPeriods(true);
           setPickedBasins(function (previous) { return previous.filter(id => !excludedIds.has(id)); });
+          setDateAdjustment(null);
           setError('');
         }
 
         function applyDateSuggestion(suggestion) {
           var key = checkKey(suggestion.trainPeriod, suggestion.testPeriod);
+          setError('');
           setEditedPeriods(true);
           setTrainPeriod(suggestion.trainPeriod);
           setTestPeriod(suggestion.testPeriod);

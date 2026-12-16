@@ -979,7 +979,7 @@ function calibrationWorkerPlan(spec) {
  * @param {number} basinCount
  * @param {RunDeps['onWorkerPlan']} [report]
  */
-function adaptiveWorkerPlan(system, basinCount, report) {
+export function adaptiveWorkerPlan(system, basinCount, report) {
   if (!system?.readCpuTimes || !(system.cpuCount > 2) || basinCount < 2) return null
   const { cpuCount, readCpuTimes } = system
   const ceiling = Math.min(basinCount, cpuCount - 1, DEFAULT_PARALLEL_CAP)
@@ -1104,7 +1104,7 @@ export function readBasins(input, limit = MAX_BATCH_BASINS) {
  * @param {(running: number) => number} [refreshLimit]
  * @returns {Promise<{results: R[], peak: number}>}
  */
-function runWithLimit(items, initialLimit, worker, signal, refreshLimit) {
+export function runWithLimit(items, initialLimit, worker, signal, refreshLimit) {
   const results = new Array(items.length)
   let next = 0
   let running = 0
@@ -1272,6 +1272,9 @@ export async function handleCalibrationQueue(input, deps, onBatch) {
 
 function summarizeCalibration(items, workers, parallel, startedAt, deps) {
   const finishedAt = typeof deps.now === 'function' ? deps.now() : Date.now()
+  // 取消时可能一个流域都还没起跑（peak=0）；对外仍报至少 1 个 worker，
+  // 避免出现 workers:0 / parallel:"auto(0)" 这种读起来像配置错误的数字。
+  const workerCount = workers > 0 ? workers : 1
   const cancelled = deps.signal?.aborted === true
   const succeeded = items.filter((item) => item.ok).length
   const cancelledCount = items.filter((item) => item.state === 'cancelled').length
@@ -1286,15 +1289,15 @@ function summarizeCalibration(items, workers, parallel, startedAt, deps) {
     action: 'calibrate',
     mode: 'batch',
     state,
-    workers,
-    parallel: parallel === 'auto' ? `auto(${workers})` : String(parallel),
+    workers: workerCount,
+    parallel: parallel === 'auto' ? `auto(${workerCount})` : String(parallel),
     items,
     summary: {
     requested: items.length,
       succeeded,
       failed,
       cancelled: cancelledCount,
-      workers,
+      workers: workerCount,
       wallSeconds: Math.max(0, Math.round((finishedAt - startedAt) / 1000)),
     },
     warnings,

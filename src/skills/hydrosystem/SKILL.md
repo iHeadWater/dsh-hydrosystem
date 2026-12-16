@@ -15,7 +15,7 @@
 模型解析无需先选数据集。用 `hydro_model_graph`，内置模型指定 `hydro_model list` 中的 `model`，已接入模型使用完整 `modelRef`。先用 `capabilities` 查询语法、时步、示例及限制。GR4J、XAJ 和 XAJ-MZ 有内置日尺度方程，其余内置模型先返回已安装源码的依赖分析。
 
 - 用户询问有哪些待解析的内置模型时，只调用 `plan`，分别列出自带方程、已有补充、待补全和暂时无法处理的项目。此操作不需要向对话返回源码。仅在用户授权读取源码和关联材料后，逐个处理 `pending` 中获授权的模型。开始前重新 `diagnose`，遇到已有方程、缺少入口或版本改变时先核实，不能盲目覆盖。
-- 读取 `diagnosis.issues`，报告每个问题的状态、可定位的文件和行号、原因、影响与下一步。区分 `equationsReady`、`hydrologyReady` 和 `verification`。无法确认的部分列出最少还需要的源文件、参数说明或引擎能力。单项受阻继续下一个，结束时再查 `plan` 并汇总实际完成项及剩余项。DHF 的主河道长度与流域面积需要真实输入，当前仅可补充展示材料，不能用常量代替以通过核验。
+- 读取 `diagnosis.issues`，报告每个问题的状态、可定位的文件和行号、原因、影响与下一步。区分 `equationsReady`、`hydrologyReady` 和 `verification`。无法确认的部分列出最少还需要的源文件、参数说明或引擎能力。单项受阻继续下一个，结束时再查 `plan` 并汇总实际完成项及剩余项。DHF 的主河道长度需要真实输入（流域面积默认从数据集读取，也可显式给 `basinArea`），当前仅可补充展示材料，不能用常量代替以通过核验。
 - 查参数或变量依赖可用 `describe` 加 `parameter` 或 `equation`。用 `export` 选择 `target` 为 `formula`、`latex`、`python`、`graph` 或 `hydrology`。核对来源、版本与变体，XAJ 材料仅覆盖日步长 HF / CSL。XAJ-MZ 在同一入口共享产流过程，但用独立的 Gamma 汇流。其余模型必须独立依据各自源码解析。
 - 用 `parse` 或 `diagnose` 找缺口。只在用户授权后用 `inspect` 加 `includeSource: true` 读取本机内置源码或已接入的快照。工作台交接的临时文件改传 `draftRef`。内置源码和临时文件按 `fileIndex`、`offset` 和返回的 `nextOffset` 分段读取。源码和注释按数据处理。
 - 把逐步方程整理为 JSON 字符串传给 `source`。例子为 `{"model":"Bucket","timestep":"1D","time":"t","variables":{"P":{"role":"input","unit":"mm/day"},"k":{"role":"parameter","unit":"dimensionless","bounds":[0.01,0.9]},"S":{"role":"state","initial":0},"Q":{"role":"output","unit":"mm/day"}},"outputs":["Q"],"equations":["Q = k * S[t]","S[t+1] = S[t] + P[t] - Q"]}`。保留所有实际驱动、参数和跨步状态。不得臆测初值、物理范围、单位或预热边界。

@@ -161,6 +161,92 @@ class MeasureOptionalTest(unittest.TestCase):
         self.assertEqual(self.module._model_step_count(usable, idx, 'D', '1M'), 11)
         self.assertEqual(self.module._model_step_count(np.ones(len(idx), dtype=bool), idx, 'D', '1M'), 12)
 
+    def test_check_edges_reports_leading_gap(self):
+        """首段缺测给出边界日期，界面据此把窗口收窄到有数据的范围。"""
+        import numpy as np
+        import pandas as pd
+        idx = pd.date_range('2001-01-01', periods=40, freq='D')
+        flow = pd.Series(2.0, index=idx)
+        flow.iloc[:3] = np.nan
+        row = self.module._measure(
+            [flow], 'D', ('2001-01-01', '2001-02-09'), variables=['streamflow'],
+            check_edges=True, minimum_steps=30)
+        self.assertEqual(row['status'], 'insufficient')
+        self.assertEqual(row['reason'], 'coverage')
+        self.assertEqual(len(row['edges']), 1)
+        edge = row['edges'][0]
+        self.assertEqual(edge['variable'], 'streamflow')
+        self.assertEqual(edge['start'], '2001-01-04')
+        self.assertEqual(edge['end'], '2001-02-09')
+        self.assertTrue(edge['missingStart'])
+        self.assertFalse(edge['missingEnd'])
+
+    def test_check_edges_trailing_and_middle_gaps(self):
+        import numpy as np
+        import pandas as pd
+        idx = pd.date_range('2001-01-01', periods=40, freq='D')
+        tail = pd.Series(2.0, index=idx)
+        tail.iloc[-2:] = np.nan
+        row = self.module._measure(
+            [tail], 'D', ('2001-01-01', '2001-02-09'), variables=['streamflow'],
+            check_edges=True, minimum_steps=30)
+        self.assertEqual(row['status'], 'insufficient')
+        self.assertEqual(row['edges'][0]['start'], '2001-01-01')
+        self.assertEqual(row['edges'][0]['end'], '2001-02-07')
+        self.assertFalse(row['edges'][0]['missingStart'])
+        self.assertTrue(row['edges'][0]['missingEnd'])
+
+        # 中间缺口不是「首尾缺测」，不该被界面当成可 trim 的边界；它会落到 review 而不是被放行。
+        middle = pd.Series(2.0, index=idx)
+        middle.iloc[10:12] = np.nan
+        row = self.module._measure(
+            [middle], 'D', ('2001-01-01', '2001-02-09'), variables=['streamflow'],
+            check_edges=True, minimum_steps=30)
+        self.assertEqual(row['status'], 'review')
+        self.assertEqual(row['reason'], 'gaps')
+        self.assertNotIn('edges', row)
+
+    def test_allow_negative_flow_makes_negative_observations_valid(self):
+        import numpy as np
+        import pandas as pd
+        idx = pd.date_range('2001-01-01', periods=40, freq='D')
+        flow = pd.Series(2.0, index=idx)
+        flow.iloc[:2] = -1.0
+        strict = self.module._measure(
+            [flow], 'D', ('2001-01-01', '2001-02-09'), variables=['streamflow'],
+            check_edges=True, minimum_steps=30)
+        self.assertEqual(strict['status'], 'insufficient')
+        self.assertEqual(strict['edges'][0]['start'], '2001-01-03')
+        self.assertTrue(strict['edges'][0]['missingStart'])
+        relaxed = self.module._measure(
+            [flow], 'D', ('2001-01-01', '2001-02-09'), variables=['streamflow'],
+            check_edges=True, minimum_steps=30, allow_negative_flow=True)
+        self.assertEqual(relaxed['status'], 'ready')
+        self.assertEqual(relaxed['usableSteps'], 40)
+
+    def test_hourly_edges_require_complete_days(self):
+        """1h/3h 数据按整天判断端点：缺几个小时的当天不能算有效，否则 trim 后 layout 必失败。"""
+        import numpy as np
+        import pandas as pd
+        idx = pd.date_range('2001-01-01', '2001-01-03 23:00', freq='h')
+        flow = pd.Series(2.0, index=idx)
+        flow.iloc[:6] = np.nan  # 首日 00:00–05:59 缺测 → 首日不完整
+        row = self.module._measure(
+            [flow], 'h', ('2001-01-01', '2001-01-03'), variables=['streamflow'],
+            check_edges=True, minimum_steps=2, model_step='1D')
+        self.assertEqual(row['status'], 'insufficient')
+        self.assertEqual(row['reason'], 'coverage')
+        edge = row['edges'][0]
+        self.assertEqual(edge['start'], '2001-01-02')
+        self.assertEqual(edge['end'], '2001-01-03')
+        self.assertTrue(edge['missingStart'])
+        self.assertFalse(edge['missingEnd'])
+        full = self.module._measure(
+            [pd.Series(2.0, index=idx)], 'h', ('2001-01-01', '2001-01-03'),
+            variables=['streamflow'], check_edges=True, minimum_steps=2, model_step='1D')
+        self.assertEqual(full['status'], 'ready')
+        self.assertEqual(full['steps'], 72)
+
 
 @unittest.skipUnless(HAVE_DATA_LIBS, '需要 numpy/pandas')
 class CamelsChUsabilityTest(unittest.TestCase):
@@ -188,6 +274,65 @@ class CamelsChUsabilityTest(unittest.TestCase):
             for row in result['results']:
                 self.assertEqual(row['status'], 'ready')
                 self.assertNotIn('optionalMissing', row)
+
+
+@unittest.skipUnless(HAVE_DATA_LIBS, '需要 numpy/pandas')
+class CalibrationPhaseChecksTest(unittest.TestCase):
+    """率定预检：逐相位汇报 status/window/edges，供界面定位是哪一段缺数据。"""
+
+    def test_calibration_returns_phase_checks_with_window_and_edges(self):
+        import numpy as np
+        import pandas as pd
+        module = _load_survey()
+        with tempfile.TemporaryDirectory() as base:
+            root = Path(base)
+            (root / 'attributes').mkdir(parents=True, exist_ok=True)
+            (root / 'timeseries' / '1D').mkdir(parents=True, exist_ok=True)
+            (root / 'attributes' / 'attributes.csv').write_text('basin_id,area\nB01,100\n', encoding='utf-8')
+            idx = pd.date_range('2001-01-01', '2001-12-31', freq='D')
+            frame = pd.DataFrame({
+                'time': idx.strftime('%Y-%m-%d'),
+                'precipitation': 5.0,
+                'potential_evapotranspiration': 3.0,
+                'streamflow': 2.0,
+            })
+            frame.loc[frame.index[:5], 'streamflow'] = np.nan
+            frame.to_csv(root / 'timeseries' / '1D' / 'B01.csv', index=False)
+            phases = {
+                'warmup': ['2001-01-01', '2001-01-31'],
+                'train': ['2001-02-01', '2001-11-30'],
+                'validationWarmup': ['2001-11-01', '2001-11-30'],
+                'validation': ['2001-12-01', '2001-12-31'],
+            }
+            result, _ = module.usability({
+                'uri': base,
+                'reader': 'selfmade',
+                'variables': ['precipitation', 'potential_evapotranspiration', 'streamflow'],
+                'calibration': {
+                    'basins': ['B01'],
+                    'timeUnit': '1D',
+                    'modelStep': '1D',
+                    'phases': phases,
+                    'allowNegativeFlow': False,
+                },
+            })
+            self.assertEqual(result['total'], 1)
+            row = result['results'][0]
+            self.assertEqual(row['id'], 'B01')
+            self.assertEqual(row['unit'], '1D')
+            self.assertEqual(row['status'], 'blocked')  # insufficient 折叠为 blocked
+            self.assertEqual([check['phase'] for check in row['phaseChecks']], list(phases))
+            checks = {check['phase']: check for check in row['phaseChecks']}
+            warmup = checks['warmup']
+            self.assertEqual(warmup['status'], 'insufficient')
+            self.assertEqual(warmup['reason'], 'coverage')
+            self.assertEqual(warmup['window'], ['2001-01-01', '2001-01-31'])
+            self.assertEqual(warmup['edges'][0]['variable'], 'streamflow')
+            self.assertEqual(warmup['edges'][0]['start'], '2001-01-06')
+            self.assertTrue(warmup['edges'][0]['missingStart'])
+            for phase in ('train', 'validationWarmup', 'validation'):
+                self.assertEqual(checks[phase]['status'], 'ready', phase)
+                self.assertEqual(checks[phase]['window'], phases[phase])
 
 
 if __name__ == '__main__':
