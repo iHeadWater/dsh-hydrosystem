@@ -158,7 +158,7 @@ dshPath('state', 'capture')               → $DSH_HOME/state/capture
 
 ```
 dsh-hydrosystem/
-├── package.json                 # name/exports/files/dsh.bundle/dsh.engines
+├── package.json                 # name/exports/files/dsh.bundle/engines.dsh
 ├── cordis.patch.yml             # Loader 行（先 1 行，后续加 preset 行）
 ├── src/
 │   ├── index.js                 # apply(ctx, config)：只做聚合与配置解析
@@ -678,7 +678,7 @@ findOrphanDatasetDirs(io, {datasetsDir, registryDir})   // 有数据目录但无
 
 ## 11. 发布清单（P5 细化）
 
-- `package.json`：`name`、`version`、`type: module`、`main`、`exports`、`files`、`dsh.bundle.patch`、`dsh.engines.dsh`、`engines.node`
+- `package.json`：`name`、`version`、`type: module`、`main`、`exports`、`files`、`dsh.bundle.patch`、`engines.dsh`、`engines.node`
 - `peerDependencies` 指向 `@deepseek-ai/dsh-tools`、`@deepseek-ai/cordis`、`@deepseek-ai/schemastery`
 - `files` 必须覆盖：`src/**`、`cordis.patch.yml`、`locale/*.json`、`icon.svg`、`docs/`、`README.md`、`LICENSE`
 - 详情页：`meta.title` / `meta.description` / `meta.detail`（英中双语）

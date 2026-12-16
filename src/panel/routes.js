@@ -4,12 +4,16 @@
  *
  * 为什么用 `webServer.register` 而不是 RPC：第三方静态 client bundle 只拿得到
  * `require('react')`，没有宿主 RPC 通道（`host.call` 属于动态 Cordis 插件）。
- * 页面与宿主同源（`http://127.0.0.1:<port>`），因此同源 `fetch('/hydrosystem/api/…')`
- * 是唯一在**已发布插件**里稳定可用的通路。
+ * 浏览器 web 版里页面与宿主同源（`http://127.0.0.1:<port>`）；DSH Desktop 0.3.x
+ * 把页面装进 `dsh-app://app/`，桌面壳再把非静态资源请求转发给 Host 并带上登录
+ * 凭据（Origin 会被改写成 Host 自己的 origin，真实 host 在 `host` 头里）。两种
+ * 形态下，相对 `fetch('/hydrosystem/api/…')` 都是唯一在**已发布插件**里稳定可
+ * 用的通路。
  *
- * 守门（`connection.requestRejection`）：只接受本机页面发起的请求，挡掉跨站
- * Origin 与未认证请求；`connection` 服务不存在时退化为「只接受同源」，绝不
- * 因此把端点敞开给任意来源。
+ * 守门：只接受本机页面发起的请求，挡掉跨站 Origin 与未认证请求。0.2.2 调
+ * `connection.requestRejection` 拿宿主结论；0.3.x（该方法已移除）由宿主路由
+ * 的 `auth` 门认证，插件再按 `Host` 头做同源校验，接入模型写端点另要求宿主
+ * 传入的 Peer。两条路径都保留，绝不把端点敞开给任意来源。
  *
  * 端点（前缀 `/hydrosystem/api`）：
  *   GET  /snapshot          → 面板快照（环境 + 路径 + 数据集 + 产物汇总 + 率定任务）
@@ -81,12 +85,26 @@ export function registerPanelRoutes({ ctx, service, io }) {
   /**
    * 请求守门。`requestRejection` 由宿主给结论；服务缺失时只做最小同源检查。
    *
+   * DSH 0.2.2-rc.x 仍提供 `connection.requestRejection`；0.2.3-alpha.1 起 Connection
+   * 移除了该方法，改由 WebServer 路由的 `auth`（默认 required）配合宿主登录态把关，
+   * 并把放行后的 PeerScope 作为 handler 的第三个参数传下来。因此 0.3.x 走同源检查
+   * 分支，0.2.2 仍调 `requestRejection`。两条路径都保留。
+   *
    * `connection` 每次现取：它和 webServer 一样可能晚于我们激活，
    * 挂端点时缓存一份会在那种情况下退化成「只查同源」。
    * @param {Request} request
+   * @param {boolean} [requireConnection] - 是否要求“经宿主验证过的连接”（接入模型端点）。
+   * @param {any} [peer] - DSH 0.3.x 宿主 `webserver/authorize` 放行后交给路由的 PeerScope。
+   *   老版本没有这个参数；刚连上或已断开的连接不算数。
    * @returns {string|null} 拒绝原因；null 表示放行
    */
-  function rejectionFor(request, requireConnection = false) {
+  function requestAuthority(request) {
+    const host = request.headers?.get?.('host') ?? ''
+    if (host !== '') return host
+    return new URL(request.url).host
+  }
+
+  function rejectionFor(request, requireConnection = false, peer = undefined) {
     const connection = typeof ctx?.get === 'function' ? ctx.get('connection') : undefined
     try {
       if (typeof connection?.requestRejection === 'function') {
@@ -97,11 +115,21 @@ export function registerPanelRoutes({ ctx, service, io }) {
     } catch (error) {
       return error instanceof Error ? error.message : '请求校验失败。'
     }
-    if (requireConnection) return '模型接入需要 DSH 宿主验证当前连接。'
+    if (requireConnection) {
+      // DSH 0.2.3-alpha.1 起的 Connection 已没有 requestRejection；宿主认证门（路由默认
+      // auth:'required'）放行后，把连接凭证 PeerScope 作为路由处理函数的第三个参数
+      // 传下来。有存活的 peer 就等价于老版本的「连接已验证」；没有（例如被匿名
+      // 路由绕过）或已断开（signal aborted）仍然拒绝。
+      if (peer !== undefined && peer !== null && !peer.signal?.aborted) return null
+      return '模型接入需要 DSH 宿主验证当前连接。'
+    }
     const origin = request.headers.get('origin')
     if (origin === null || origin === '') return null
     try {
-      return new URL(origin).host === new URL(request.url).host ? null : '这个请求不是来自本机 DSH 页面，已拒绝。'
+      // 宿主 0.3.0 把 resource 的 Request 解析到占位 origin `http://x` 上，真实
+      // 权威只留在 `host` 头里；拿 `request.url` 的 host 去比会把同源桌面壳请求
+      // 误判成跨站（工作台显示「没连上宿主」）。所以要求助 `requestAuthority()`。
+      return new URL(origin).host === requestAuthority(request) ? null : '这个请求不是来自本机 DSH 页面，已拒绝。'
     } catch {
       return '请求的 Origin 无法解析，已拒绝。'
     }
@@ -190,18 +218,22 @@ export function registerPanelRoutes({ ctx, service, io }) {
 
   /**
    * `node:http` 的 IncomingMessage → Fetch Request（守门只读方法/URL/头）。
+   * 宿主 0.3.0 的 handler 只拿得到相对 `req.url`（如 `/hydrosystem/api/check`），
+   * 真实 host 在 `req.headers.host`；0.2.x 同样有 `host` 头。因此默认 base 用
+   * `host` 头拼出来，不用固定的 `http://placeholder`（否则同源比较必失败）。
    * @param {any} req
    * @param {string} [base]
    * @returns {Request}
    */
-  function toRequest(req, base = 'http://placeholder') {
+  function toRequest(req, base) {
     const headers = new Headers()
     for (const [name, value] of Object.entries(req.headers ?? {})) {
       for (const item of Array.isArray(value) ? value : [value]) {
         if (typeof item === 'string') headers.append(name, item)
       }
     }
-    return new Request(new URL(req.url ?? '/', base), { method: req.method ?? 'GET', headers })
+    const host = typeof req.headers?.host === 'string' && req.headers.host !== '' ? req.headers.host : 'placeholder'
+    return new Request(new URL(req.url ?? '/', base ?? `http://${host}`), { method: req.method ?? 'GET', headers })
   }
 
   function localModelOrigin(req) {
@@ -249,14 +281,14 @@ export function registerPanelRoutes({ ctx, service, io }) {
    * @param {string} key
    * @param {(payload: any) => Promise<any>} run
    * @param {boolean} [localModel] - 接入模型只接受本机、同源、经宿主验证的请求。
-   * @returns {(req: any, res: any) => Promise<void>}
+   * @returns {(req: any, res: any, peer?: any) => Promise<void>}
    */
   function writeRoute(key, run, localModel = false) {
-    return async function handle(req, res) {
+    return async function handle(req, res, peer) {
       const origin = localModel ? localModelOrigin(req) : undefined
       const rejection = origin === null
         ? '请在运行 DSH 的本机页面接入模型。'
-        : rejectionFor(toRequest(req, origin), localModel)
+        : rejectionFor(toRequest(req, origin), localModel, peer)
       if (rejection !== null) {
         writeJson(res, 403, { ok: false, error: { code: 'FORBIDDEN', message: rejection } })
         return
@@ -422,7 +454,9 @@ export function registerPanelRoutes({ ctx, service, io }) {
   reg({ kind: 'exact', path: `${API_PREFIX}/model-inspect`, handler: writeRoute('model', (payload) => service.inspectExternalModel(payload), true) })
   reg({ kind: 'exact', path: `${API_PREFIX}/model-approve`, handler: writeRoute('model', (payload) => service.approveExternalModel(payload), true) })
   reg({ kind: 'exact', path: `${API_PREFIX}/model-view`, resource: readRoute('view', (q) => modelViewOf(q)) })
-  reg({ kind: 'prefix', path: `${API_PREFIX}/katex/fonts/`, resource: fontRoute() })
+  // 前缀路由写「不带尾部斜杠」的形式：宿主把 `prefix p` 匹配成 `p` 与 `p/<anything>`，
+  // 写成 `.../fonts/` 会去找 `.../fonts//`，字体文件在 0.3.x 下会全部 404。
+  reg({ kind: 'prefix', path: `${API_PREFIX}/katex/fonts`, resource: fontRoute() })
   reg({ kind: 'exact', path: `${API_PREFIX}/katex.css`, resource: cssRoute() })
 
   io?.logger?.info?.(`hydrosystem: 面板端点已挂载 ${API_PREFIX}`)

@@ -40,15 +40,13 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
-    "engines": {
-      "dsh": ">=0.2.2-rc.1 <0.3.0-0"
-    },
     "client": {
       "platform": "web"
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.2.2-rc.1 <0.3.1-0"
   },
   "scripts": {
     "test": "node scripts/run-tests.mjs \"test/**/*.test.mjs\"",

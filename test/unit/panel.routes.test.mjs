@@ -149,7 +149,7 @@ test('TC-18-10 端点挂在前缀上：读是 resource、写是 handler', () => 
     '/hydrosystem/api/artifact-file',
     '/hydrosystem/api/model-view',
     '/hydrosystem/api/katex.css',
-    '/hydrosystem/api/katex/fonts/',
+    '/hydrosystem/api/katex/fonts',
   ]
   const WRITE_PATHS = [
     '/hydrosystem/api/check',
@@ -174,7 +174,8 @@ test('TC-18-10 端点挂在前缀上：读是 resource、写是 handler', () => 
   // 读端点走 resource（宿主只把 GET/HEAD 交给它）；写端点必须走 handler（自己读 body）。
   for (const path of READ_PATHS) {
     assert.equal(typeof h.route(path).resource, 'function', `${path} 应该是 resource`)
-    if (path.endsWith('/')) assert.equal(h.route(path).kind, 'prefix', `${path} 应该是前缀路由`)
+    // 前缀路由的 path 不带尾部斜杠：宿主按 p 与 p/<anything> 匹配。
+    if (path === '/hydrosystem/api/katex/fonts') assert.equal(h.route(path).kind, 'prefix', `${path} 应该是前缀路由`)
     assert.equal(h.route(path).handler, undefined, `${path} 不该走 handler`)
   }
   for (const path of WRITE_PATHS) {
@@ -229,6 +230,42 @@ test('接入模型写端点要求本机同源、宿主放行和 JSON，再调用
   assert.deepEqual(seen, [JSON.parse(body)])
 })
 
+test('TC-18-15d DSH 0.3.0 下接入模型端点：宿主已放行（peer）即可，不再依赖已移除的 connection.requestRejection', async () => {
+  const pathname = `${API_PREFIX}/model-approve`
+  const origin = 'http://127.0.0.1:5000'
+  const headers = { host: '127.0.0.1:5000', origin, 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' }
+  const body = JSON.stringify({ modelRef: 'model:sha256:' + 'b'.repeat(64), trusted: true })
+  const seen = []
+  const service = {
+    ...stubService,
+    async approveExternalModel(payload) {
+      seen.push(payload)
+      return { modelRef: payload.modelRef }
+    },
+  }
+  const h = harness({ noConnection: true })
+  registerPanelRoutes({ ctx: h.ctx, service, io })
+  /** @param {any} peer */
+  async function approve(peer) {
+    const req = { ...fakeReq({ url: pathname, headers, body }), socket: { remoteAddress: '127.0.0.1' } }
+    const res = fakeRes()
+    await h.route(pathname).handler(req, res, peer)
+    return { status: res.out.status, body: res.out.body === '' ? null : JSON.parse(res.out.body) }
+  }
+
+  // 0.3.0：宿主 webserver/authorize 已放行，并把 Peer 作为 handler 第三参传进来。
+  const allowed = await approve({ signal: new AbortController().signal })
+  assert.equal(allowed.status, 200)
+  assert.equal(allowed.body.model.modelRef, JSON.parse(body).modelRef)
+
+  // 没有 Peer（匿名路由绕过）或 Peer 已断开 → 仍要拒绝。
+  assert.equal((await approve(undefined)).status, 403)
+  const aborted = new AbortController()
+  aborted.abort()
+  assert.equal((await approve({ signal: aborted.signal })).status, 403)
+  assert.equal(seen.length, 1)
+})
+
 test('TC-18-12 正常请求 200，返回 { ok, snapshot }，响应禁止缓存', async () => {
   const h = harness()
   registerPanelRoutes({ ctx: h.ctx, service: stubService, io })
@@ -275,6 +312,57 @@ test('TC-18-15 没有 connection 服务时：跨站 Origin 拒绝，同源与无
 
   const bare = await call(h)
   assert.equal(bare.status, 200)
+})
+
+test('TC-18-15b DSH 0.3.0 的 resource 请求按占位 origin 解析、权威在 host 头：同源放行、跨站拒绝', async () => {
+  const h = harness({ noConnection: true })
+  registerPanelRoutes({ ctx: h.ctx, service: stubService, io })
+  const host = '127.0.0.1:5000'
+  /**
+   * 0.3.0 的 WebServer 用 `new Request(new URL(req.url, 'http://x'))` 造 Request，
+   * 所以 request.url 的 host 是占位符 `x`，真实权威只在 `host` 头里。
+   * @param {Record<string, string>} headers
+   */
+  const send = (headers) =>
+    h.route(`${API_PREFIX}/snapshot`).resource(
+      new Request(`http://x${API_PREFIX}/snapshot`, { headers }),
+    )
+
+  // 桌面壳（dsh-app://app）把请求转发给 Host 时会把 Origin 改写成 Host 自己的 origin。
+  const same = await send({ host, origin: `http://${host}` })
+  assert.equal(same.status, 200, 'host 头与 Origin 一致就必须放行，不能拿占位符 x 去比')
+
+  const cross = await send({ host, origin: 'https://evil.example' })
+  assert.equal(cross.status, 403)
+  assert.equal((await cross.json()).error.code, 'FORBIDDEN')
+
+  // 浏览器同源 GET 通常不带 Origin：无 Origin 仍放行（与 0.2.x 行为一致）。
+  const bare = await send({ host })
+  assert.equal(bare.status, 200)
+
+  // 没有 host 头（老版本或本机直连的极端情况）时退回 request.url 的 host。
+  const legacy = await h.route(`${API_PREFIX}/snapshot`).resource(
+    new Request(`http://${host}${API_PREFIX}/snapshot`, { headers: { origin: `http://${host}` } }),
+  )
+  assert.equal(legacy.status, 200)
+})
+
+test('TC-18-15c DSH 0.3.0 的 handler 收到相对 URL：同源判定同样看 host 头', async () => {
+  const host = '127.0.0.1:5000'
+  const ok = await callCheck(harness({ noConnection: true }), stubService, {
+    url: `${API_PREFIX}/check`,
+    headers: { host, origin: `http://${host}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ dataset: 'camels_us' }),
+  })
+  assert.equal(ok.status, 200)
+
+  const cross = await callCheck(harness({ noConnection: true }), stubService, {
+    url: `${API_PREFIX}/check`,
+    headers: { host, origin: 'https://evil.example', 'content-type': 'application/json' },
+    body: '{}',
+  })
+  assert.equal(cross.status, 403)
+  assert.equal(cross.body.error.code, 'FORBIDDEN')
 })
 
 test('TC-18-16 快照非 GET/HEAD 405；HEAD 放行；服务抛错 500', async () => {

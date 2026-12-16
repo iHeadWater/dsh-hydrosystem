@@ -18,7 +18,7 @@ In a chat, you can ask to check all CAMELS-US basins, plot a flow-duration curve
 
 ## Requirements
 
-- DSH `>=0.2.2-rc.1 <0.3.0-0` and Node.js `>=22`.
+- DSH `>=0.2.2-rc.1 <0.3.1-0` (0.2.2 and 0.3.x) and Node.js `>=22`.
 - Python `>=3.10`. Python 3.12 is recommended. Initial setup downloads the Python dependencies.
 - Follow the Models page to prepare calibration dependencies. Imported models are saved as versioned local snapshots after confirmation and a synthetic-data trial run.
 

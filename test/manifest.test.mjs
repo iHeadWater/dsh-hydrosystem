@@ -93,8 +93,77 @@ test('package.json: dsh.bundle.patch 存在且指向真实文件', () => {
   assert.ok(isFile(target), `dsh.bundle.patch 指向的文件不存在：${target}`)
 })
 
-test('package.json: dsh.engines.dsh 是非空字符串', () => {
-  assertNonEmptyString(pkg().dsh?.engines?.dsh, 'dsh.engines.dsh')
+/* ---- 版本范围自检：只支持 `>=` / `<` 空格分隔的比较器，足够覆盖清单写法 ---- */
+
+/** 把版本字符串拆成主.次.补丁与预发布标识数组。 */
+function parseVersion(version) {
+  const [core, prerelease = ''] = version.split('-')
+  const nums = core.split('.').map((part) => {
+    assert.match(part, /^\d+$/, `版本号格式不对：${version}`)
+    return Number(part)
+  })
+  assert.equal(nums.length, 3, `版本号必须是 主.次.补丁：${version}`)
+  return { nums, pre: prerelease === '' ? [] : prerelease.split('.') }
+}
+
+/** 按 semver 2.0 的优先级比较两个版本（预发布版低于同号正式版）。 */
+function compareVersions(left, right) {
+  const a = parseVersion(left)
+  const b = parseVersion(right)
+  for (let i = 0; i < 3; i++) {
+    if (a.nums[i] !== b.nums[i]) return a.nums[i] < b.nums[i] ? -1 : 1
+  }
+  if (a.pre.length === 0 || b.pre.length === 0) {
+    if (a.pre.length === b.pre.length) return 0
+    return a.pre.length === 0 ? 1 : -1
+  }
+  for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i++) {
+    if (i >= a.pre.length) return -1
+    if (i >= b.pre.length) return 1
+    const av = a.pre[i]
+    const bv = b.pre[i]
+    if (av === bv) continue
+    const aNum = /^\d+$/.test(av)
+    const bNum = /^\d+$/.test(bv)
+    if (aNum && bNum) return Number(av) < Number(bv) ? -1 : 1
+    if (aNum !== bNum) return aNum ? -1 : 1
+    return av < bv ? -1 : 1
+  }
+  return 0
+}
+
+/** version 是否满足 `>=lower <upper` 形式的范围（与 DSH 的 includePrerelease 对应）。 */
+function satisfiesRange(version, range) {
+  const parts = range.trim().split(/\s+/)
+  assert.ok(parts.length > 0, '版本范围不能为空')
+  return parts.every((part) => {
+    const match = /^(>=|>|<=|<|=)(.+)$/.exec(part)
+    assert.ok(match, `无法解析版本范围：${part}`)
+    const cmp = compareVersions(version, match[2])
+    switch (match[1]) {
+      case '>': return cmp > 0
+      case '>=': return cmp >= 0
+      case '<': return cmp < 0
+      case '<=': return cmp <= 0
+      default: return cmp === 0
+    }
+  })
+}
+
+test('package.json: DSH 兼容范围写在顶层 engines.dsh', () => {
+  assertNonEmptyString(pkg().engines?.dsh, 'engines.dsh')
+  assert.equal(pkg().dsh?.engines, undefined, 'dsh.engines 不会被 DSH 读取；兼容范围必须写在顶层 engines.dsh')
+})
+
+test('package.json: engines.dsh 同时覆盖 0.2.2 与 0.3.x', () => {
+  const range = pkg().engines?.dsh
+  assertNonEmptyString(range, 'engines.dsh')
+  for (const version of ['0.2.2-rc.1', '0.2.2-rc.5', '0.2.3-alpha.4', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0']) {
+    assert.ok(satisfiesRange(version, range), `engines.dsh=${range} 应接受 ${version}`)
+  }
+  for (const version of ['0.2.1', '0.2.2-0', '0.3.1-rc.1', '0.4.0']) {
+    assert.ok(!satisfiesRange(version, range), `engines.dsh=${range} 不应接受 ${version}`)
+  }
 })
 
 /* ------------------------------------------------------------------ *
