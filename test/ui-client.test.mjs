@@ -118,6 +118,17 @@ test('TC-17-03b 名字是「水文工作台」，中英字典键集合一致', (
   }
 });
 
+test('TC-17-03b2 代码里每个静态 t(\'key\') 调用都有中英文文案', () => {
+  const { module } = loadClient();
+  const { zh, en } = module.__test.strings;
+  const used = new Set();
+  const pattern = /\bt\(\s*'([A-Za-z0-9_]+)'\s*\)/g;
+  let match;
+  while ((match = pattern.exec(SOURCE)) !== null) used.add(match[1]);
+  const missing = [...used].filter((key) => !String(zh[key] || '').trim() || !String(en[key] || '').trim());
+  assert.deepEqual(missing, [], `缺文案的 key：${missing.join(', ')}`);
+});
+
 test('TC-17-03c 图标是水流纹（SVG path），不再用「水」字', () => {
   const { module } = loadClient();
   const source = readFileSync(CLIENT_FILE, 'utf8');

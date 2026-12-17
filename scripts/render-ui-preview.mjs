@@ -43,11 +43,14 @@ const TABS = new Set(['models', 'formula', 'flow', 'artifacts', 'wizard', 'brows
 const TAB = TABS.has(ARG) ? ARG : null;
 // 真实侧边栏不是 900px；要量窄屏表现就改这个（默认按侧栏常见宽度 520）。
 const WIDTH = Number(process.env.PREVIEW_WIDTH || 520);
+// 画布高度：宽屏横版截图（商店用）可用 PREVIEW_HEIGHT=820 等覆盖，默认 820。
+const HEIGHT = Number(process.env.PREVIEW_HEIGHT || 820);
 const OUT = new URL(
   `../.ui-preview/index-${LANG}${ARG ? '-' + ARG : ''}.html`,
   import.meta.url,
 );
 
+let PREVIEW_LIVE = null;
 const FRAG = Symbol.for('hydrosystem.fragment');
 const React = {
   Fragment: FRAG,
@@ -55,13 +58,23 @@ const React = {
     return { type, props: props || {}, children };
   },
   // 静态渲染：初值即可，state 的 setter 不做任何事。
+  // 例外：实时快照（loading/snapshot/error/at 四键）在预览里直接给一份演示快照，
+  // 否则页头的「环境 / 更新于」与「时间覆盖 / 大小」全是占位符，截图会像没做完。
   useState(initial) {
-    return [typeof initial === 'function' ? initial() : initial, () => {}];
+    let value = typeof initial === 'function' ? initial() : initial;
+    if (PREVIEW_LIVE && value && typeof value === 'object' &&
+        value.loading === true && value.snapshot === null && value.error === null && value.at === null) {
+      value = { loading: false, snapshot: PREVIEW_LIVE, error: null, at: new Date('2026-12-07T03:45:11Z') };
+    }
+    return [value, () => {}];
   },
   // 静态渲染不跑副作用：轮询、事件订阅一律跳过（页面看着是「刚打开」那一帧）。
   useEffect() {},
   useMemo(factory) {
     return factory();
+  },
+  useRef(initial) {
+    return { current: initial };
   },
 };
 
@@ -78,8 +91,12 @@ const KATEX_CSS = readFileSync(new URL('../vendor/katex/katex.min.css', import.m
 
 const sandbox = {
   window: { __ModuleLoader__: { load(entry) { sandbox.__entry = entry; } } },
+};
+// 数据页：没有 fetch → 客户端走「静态预览」分支，用 DEMO_DATASETS 渲染出有数据的样子。
+// 其它页（模型/公式/向导/产物/目录浏览）才需要模型视图的假请求。
+if (TAB === 'models' || TAB === 'formula' || TAB === 'flow') {
   // 只回答 model-view 这一个请求，其余一律当作失败。
-  fetch: async (input) => {
+  sandbox.fetch = async (input) => {
     const url = new URL(String(input), 'http://preview.local');
     if (url.pathname === '/hydrosystem/api/model-view') {
       const built = buildModelView(url.searchParams.get('id'), {
@@ -89,15 +106,43 @@ const sandbox = {
       return { ok: true, status: 200, json: async () => payload, text: async () => '' };
     }
     return { ok: false, status: 404, json: async () => null, text: async () => '' };
-  },
+  };
+}
+Object.assign(sandbox, {
   document,
   navigator: { language: 'zh-CN' },
   localStorage: { getItem: (key) => (key === 'hydrosystem.locale' ? LANG : null), setItem() {} },
   console,
-};
+});
 vm.createContext(sandbox);
 vm.runInContext(SOURCE, sandbox, { filename: 'client.js' });
 const module = sandbox.__entry.factory(() => React);
+
+// 演示数据集：把客户端自带的 DEMO 预览数据反推回宿主快照的原始记录形状，
+// 再交给 adaptDataset 映射，这样页面看到的是「连上宿主、有真实字段」的样子。
+const DEMO_BYTES = { camels_us: 12884901888, 'accept-selfmade': 1572864, 'accept-broken': 262144, 'station-demo': 4194304 };
+const rawDatasets = module.__test.demo.datasets.map((item) => {
+  const range = typeof item.range === 'string' && item.range.includes(' ~ ') ? item.range.split(' ~ ') : null;
+  const variables = {};
+  for (const entry of item.variables || []) variables[entry.name] = entry.unit || '';
+  return {
+    id: item.id,
+    kind: item.kind,
+    reader: item.reader,
+    origin: item.origin,
+    path: item.path,
+    directoryBytes: DEMO_BYTES[item.id] || null,
+    basinCount: typeof item.basins === 'number' ? item.basins : null,
+    timeRange: range && range[0] !== '—' ? range : null,
+    timeUnits: item.step && item.step !== '—' ? item.step.split(' / ') : [],
+    updatedAt: (item.lastCheck && item.lastCheck.at) || '2026-12-07T03:45:11.413Z',
+    ready: item.ready === true,
+    hints: item.missing || [],
+    variables,
+    lastCheck: item.lastCheck || null,
+    calibrationRequiresPetDataset: false,
+  };
+});
 
 // 通过 apply() 拿到真实的渲染函数（和宿主拿到的是同一份），再渲一次。
 let render = null;
@@ -157,7 +202,7 @@ const PREVIEW_ARTIFACTS = [
   { artifactId: 'camels_us__01013500__calibration__gr4j-1a2b3c4d', class: 'calibration', kind: 'gr4j-SCE_UA', dataset: 'camels_us', basins: ['01013500'], bytes: 4096, createdAt: '2026-12-06T14:02:00Z', summary: { model: 'gr4j', algorithm: 'SCE_UA', preset: 'fast', metrics: { NSE: 0.7812, KGE: 0.7345, RMSE: 1.2044 }, converged: true, diverged: false } },
   { artifactId: 'camels_us__01052500__calibration__xaj-5e6f7a8b', class: 'calibration', kind: 'xaj-SCE_UA', dataset: 'camels_us', basins: ['01052500'], bytes: 6144, createdAt: '2026-12-06T11:20:00Z', summary: { model: 'xaj', algorithm: 'SCE_UA', preset: 'precise', metrics: { NSE: 0.6120, KGE: 0.5731, RMSE: 2.8810 }, converged: false, diverged: false } },
   { artifactId: 'demo__b1__plot__timeseries-3c4d5e6f', class: 'plot', kind: 'timeseries', dataset: 'demo', basins: ['b1'], bytes: 94208, createdAt: '2026-12-05T09:00:00Z', summary: null },
-  { id: 'camels_us/_multi/diagnose/metrics-4', class: 'diagnose', kind: 'metrics', dataset: 'camels_us', basin: '_multi', bytes: 2048, createdAt: '2026-12-04T18:30:00Z' },
+  { artifactId: 'camels_us___multi__diagnose__metrics-4b5c6d7e', class: 'diagnose', kind: 'metrics', dataset: 'camels_us', basins: ['_multi'], bytes: 2048, createdAt: '2026-12-04T18:30:00Z', summary: null },
 ];
 // 预览用的产物详情：形状与 GET /artifact 一致（notes 在 warnings 里）。
 const PREVIEW_ARTIFACT_DETAIL = {
@@ -191,6 +236,11 @@ const PREVIEW_SNAPSHOT = {
   ],
 };
 // 预览用的模型清单（与 Host modelCatalog 同形；面板连上宿主后这几条会被真实数据替换）。
+PREVIEW_LIVE = Object.assign({}, PREVIEW_SNAPSHOT, {
+  datasets: rawDatasets,
+  paths: { datasetsDir: '~/.dsh/hydrosystem/dataset' },
+  dataLayer: { datasetDirBytes: 12889140515 },
+});
 const PREVIEW_MODELS = [
   { id: 'gr4j', nParams: 4, timeUnits: ['1D'], summary: 'GR4J（4 参数），国际上最常用的日模型之一，单次模拟最快', badge: '快速上手' },
   { id: 'xaj', nParams: 15, timeUnits: ['1D', '1H'], summary: '新安江模型，湿润与半湿润地区常用，15 个参数', badge: '中文流域常用' },
@@ -321,7 +371,7 @@ const html = `<!doctype html>
   --dsw-alias-state-warn-primary:#9a6700; --dsw-alias-state-error-primary:#b42318;
 }
 html,body{margin:0;padding:0;background:#eef0f3;font-family:-apple-system,"PingFang SC",system-ui,sans-serif;}
-#frame{width:${WIDTH}px;height:820px;margin:0;background:#fff;overflow:hidden;display:flex;}
+#frame{width:${WIDTH}px;height:${HEIGHT}px;margin:0;background:#fff;overflow:hidden;display:flex;}
     /* .hyd-root 里全是 flex/absolute 子元素，作为 flex item 会被压成 0 宽；
        绝对定位的弹层需要一个确定的包含块，否则量出来的宽度全是假的。 */
     #frame .hyd-root{flex:1 1 auto;min-width:0;}

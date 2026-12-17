@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Hydrology Workbench · Preview",
-    "description": "Register and check hydrology datasets, explore basin maps, and inspect, score or plot time series. Calibrate built-in or trusted daily Python models in the background and reuse the saved results. Use the workbench or DSH chat. Initial Python setup needs internet access.",
+    "description": "Register and audit hydrology datasets, repair gaps, score series with NSE/KGE and draw eight hydrology plot kinds. Calibrate 10 built-in rainfall-runoff models or onboard your own Python model (hourly, daily, monthly, or yearly). A three-page workbench plus 14 chat tools, a self-provisioned local Python environment, and reusable artifacts. Use it from the workbench or DSH chat; the first setup needs internet access.",
     "detail": "docs/DETAIL.md"
   }
 }
